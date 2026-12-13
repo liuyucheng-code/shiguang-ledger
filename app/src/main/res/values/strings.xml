@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">拾光账本</string>
+
+    <!-- 一键记账 -->
+    <string name="quick_acc_summary">点悬浮球时读取当前页面，认出金额和商户</string>
+    <string name="quick_acc_desc">拾光账本的「一键记账」需要读取当前屏幕上的文字，才能从付款详情页认出金额、商户和时间。只在你自己点悬浮球的那一刻读取一次，不自动点击任何按钮，不读取输入内容，截图识别完立即丢弃，全程不联网。</string>
+    <string name="quick_channel_name">一键记账</string>
+    <string name="quick_notif_title">一键记账已就绪</string>
+    <string name="quick_notif_text">付款后点一下屏幕边上的小球就能记一笔</string>
+</resources>

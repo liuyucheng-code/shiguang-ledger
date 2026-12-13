@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  一键记账的无障碍服务配置。
+  只用来「读当前屏幕上的文字」和「在用户主动点击时截一张图」，不做任何自动点击、不监听键盘输入。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagReportViewIds|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/quick_acc_desc"
+    android:notificationTimeout="200"
+    android:summary="@string/quick_acc_summary" />

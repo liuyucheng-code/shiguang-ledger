@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 一键记账：在别的应用上面画悬浮球 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 悬浮球要常驻，必须前台服务 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- AI 辅助识别：只有开了这个开关才会联网；关掉时整个 App 不产生任何网络请求 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:name=".LedgerApp"
+        android:allowBackup="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Shiguang">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Shiguang">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 一键记账的设置页 -->
+        <activity
+            android:name=".ui.page.quick.QuickSettingsActivity"
+            android:exported="false"
+            android:label="一键记账"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Shiguang" />
+
+        <!-- 一键记账的确认卡：透明底浮层 -->
+        <activity
+            android:name=".ui.page.quick.QuickConfirmActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:theme="@style/Theme.Shiguang.Translucent" />
+
+        <!-- 常驻悬浮球 -->
+        <service
+            android:name=".service.QuickBallService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="floating_quick_record_button" />
+        </service>
+
+        <!-- 读屏 + 截图（只在用户点悬浮球时用） -->
+        <service
+            android:name=".service.LedgerAccessibilityService"
+            android:exported="true"
+            android:label="@string/quick_acc_summary"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/quick_accessibility" />
+        </service>
+
+    </application>
+
+</manifest>

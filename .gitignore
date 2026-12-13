@@ -1,0 +1,41 @@
+# ---- Android / Gradle 构建产物 ----
+*.iml
+.gradle/
+build/
+/captures
+.externalNativeBuild
+.cxx
+*.hprof
+.kotlin/
+/app/build/
+/app/release/
+/app/debug/
+
+# ---- 打包出来的 APK（每版 30MB+，不放进仓库）----
+*.apk
+*.aab
+*.ap_
+*.aar
+
+# ---- 本地配置与签名（绝不外传）----
+/local.properties
+/.idea/
+.idea/
+keystore/
+*.jks
+*.keystore
+signing.properties
+
+# ---- 模拟器实机截图（几百张，只有本地验收用）----
+/_shots/
+M1实机截图.png
+
+# ---- WorkBuddy 工作区数据与任务文件（二进制，非源码）----
+.workbuddy/
+*.miora
+
+# ---- 系统 / 编辑器杂物 ----
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

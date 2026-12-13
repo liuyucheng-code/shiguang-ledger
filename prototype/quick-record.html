@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拾光账本 · 一键记账原型</title>
+<style>
+:root{
+  --paper:#FBF4E8;
+  --paper2:#FEF9F1;
+  --card:#FFFDF8;
+  --pink:#F08C86;
+  --pink-d:#E4756F;
+  --pink-l:#FFE7E3;
+  --pink-ll:#FFF2F0;
+  --mint:#5FBFAE;
+  --mint-l:#DBF2EC;
+  --yellow:#EFBE72;
+  --yellow-l:#FCEFD6;
+  --blue-l:#DEEAF6;
+  --lilac-l:#EAE2F5;
+  --ink:#5A483E;
+  --ink2:#A38F82;
+  --ink3:#C4B3A5;
+  --line:#EFDFC9;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 12% 6%,#FFF7EA 0,transparent 34%),
+    radial-gradient(circle at 88% 14%,#FDEFF0 0,transparent 32%),
+    radial-gradient(circle at 50% 100%,#FDF1E0 0,transparent 45%),
+    #F6EBD9;
+  padding:46px 30px 90px;
+}
+.hand{font-family:"STXingkai","华文行楷","Ma Shan Zheng","KaiTi","楷体",serif;font-weight:400;letter-spacing:1px}
+
+/* ============ 页面头 ============ */
+.page-head{max-width:1720px;margin:0 auto 42px;text-align:center;position:relative}
+.page-head h1{font-size:44px;color:var(--ink);line-height:1.1}
+.page-head p{margin-top:12px;font-size:13px;color:var(--ink2);letter-spacing:.5px}
+.swatch{display:flex;gap:9px;justify-content:center;margin-top:18px}
+.swatch i{width:26px;height:26px;border-radius:52% 48% 46% 54%/50% 46% 54% 50%;box-shadow:0 3px 8px rgba(170,140,110,.2);border:2px solid #fff}
+.doodle{position:absolute;opacity:.65}
+
+/* ============ 手机框 ============ */
+.board{display:flex;flex-wrap:wrap;gap:46px 34px;justify-content:center;max-width:1720px;margin:0 auto}
+.phone{width:320px;animation:up .6s both}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.screen{
+  position:relative;width:320px;height:664px;
+  background:var(--paper);
+  border:6px solid #FFFDF8;
+  border-radius:34px;
+  box-shadow:0 16px 34px rgba(168,138,112,.20),0 3px 8px rgba(168,138,112,.10);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.screen::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(#E3D2BC .7px,transparent .7px);
+  background-size:9px 9px;opacity:.4;
+}
+.statusbar{height:26px;flex:0 0 26px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:9.5px;color:var(--ink2);letter-spacing:.4px;position:relative;z-index:2}
+.statusbar b{font-weight:600;letter-spacing:1px}
+.content{flex:1;overflow:hidden;padding:0 13px;position:relative;z-index:2}
+.tabbar{
+  flex:0 0 60px;height:60px;position:relative;z-index:5;
+  background:var(--card);border-radius:24px 24px 0 0;
+  display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0 4px 8px;
+  box-shadow:0 -5px 16px rgba(198,166,140,.13);
+}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-size:9px;color:var(--ink3);padding-top:9px}
+.tab span{font-size:16px;line-height:1;filter:grayscale(.35);opacity:.7}
+.tab.on{color:var(--pink-d);font-weight:600}
+.tab.on span{filter:none;opacity:1}
+
+/* ============ 装饰 ============ */
+.tape{
+  position:absolute;z-index:3;height:20px;width:64px;
+  background:repeating-linear-gradient(45deg,rgba(249,203,199,.85) 0 5px,rgba(253,232,229,.9) 5px 10px);
+  border-radius:3px;opacity:.9;
+}
+
+/* ============ 通用 ============ */
+.sub-hd{height:42px;display:flex;align-items:center;justify-content:space-between;position:relative}
+.sub-hd h2{font-size:19px;color:var(--ink)}
+.sub-hd .back{font-size:20px;color:var(--ink2);width:22px;line-height:1}
+.sub-hd .act{font-size:10.5px;color:var(--pink-d);background:var(--pink-l);padding:4px 9px;border-radius:9px;font-weight:600}
+.sub-tip{font-size:10px;color:var(--ink2);line-height:1.6;margin:-2px 0 10px}
+.card{background:var(--card);border-radius:16px;box-shadow:0 4px 12px rgba(196,164,138,.11);padding:11px 12px;position:relative}
+.ico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;flex:0 0 34px}
+.ico.pink{background:var(--pink-l)}.ico.mint{background:var(--mint-l)}.ico.yellow{background:var(--yellow-l)}
+.ico.blue{background:var(--blue-l)}.ico.lilac{background:var(--lilac-l)}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;margin:10px 2px 2px}
+.sec-hd h3{font-size:15px}
+.sec-hd a{font-size:9.5px;color:var(--ink2);text-decoration:none}
+.chip{font-size:9.5px;padding:3px 8px;border-radius:8px;background:#F7EEE1;color:var(--ink2);white-space:nowrap;flex:0 0 auto}
+.chip.on{background:var(--pink-l);color:var(--pink-d);font-weight:600}
+.ask-card{background:#FBF1F9;border:1.4px dashed #E8CFE2;border-radius:14px;padding:9px 11px;font-size:9.5px;color:#9B7C93;line-height:1.6;display:flex;gap:7px}
+.bar{height:6px;border-radius:6px;background:#F3E7D7;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+
+/* 开关 */
+.sw{width:34px;height:19px;border-radius:12px;background:#E7D8C6;position:relative;flex:0 0 34px}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.sw.on{background:linear-gradient(90deg,#7FD0BF,#5FBFAE)}
+.sw.on::after{left:17px}
+.sw.big{width:40px;height:22px;flex:0 0 40px}
+.sw.big::after{width:18px;height:18px}
+.sw.big.on{background:linear-gradient(90deg,#F79E96,#EC7B75)}
+.sw.big.on::after{left:20px}
+
+/* ================= Q1 我的 ================= */
+.me-card{background:linear-gradient(160deg,#FFF3EE,#FDE8E3);border-radius:18px;padding:14px;display:flex;align-items:center;gap:11px;position:relative;overflow:hidden;box-shadow:0 5px 14px rgba(214,166,158,.20);margin-top:2px}
+.avatar{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:22px;box-shadow:0 3px 8px rgba(200,150,140,.2);flex:0 0 44px}
+.me-card h3{font-size:14px}
+.me-card p{font-size:9px;color:#B88C82;margin-top:3px}
+.me-badge{margin-left:auto;text-align:center;background:rgba(255,255,255,.75);border-radius:12px;padding:5px 9px}
+.me-badge b{display:block;font-size:15px;color:var(--pink-d);line-height:1}
+.me-badge em{font-size:8px;color:#B88C82;font-style:normal}
+.menu{background:var(--card);border-radius:16px;padding:2px 12px;box-shadow:0 4px 12px rgba(196,164,138,.11);margin-top:10px}
+.mrow{display:flex;align-items:center;gap:9px;height:39px;border-bottom:1px dashed var(--line);font-size:11px}
+.mrow:last-child{border:none}
+.mrow .ico{width:26px;height:26px;flex:0 0 26px;font-size:13px;border-radius:9px}
+.mrow .rt{margin-left:auto;font-size:9px;color:var(--ink3)}
+.qrow{display:flex;align-items:center;gap:10px;padding:11px 0}
+.qrow .ico{width:38px;height:38px;flex:0 0 38px;font-size:18px;border-radius:12px}
+.qrow .tx{flex:1;min-width:0}
+.qrow .tx b{font-size:12.5px;display:flex;align-items:center;gap:5px}
+.qrow .tx em{font-size:9px;color:var(--ink3);font-style:normal;display:block;margin-top:3px;line-height:1.45}
+.qrow .tx em .hi{color:var(--pink-d);font-weight:600;font-style:normal}
+.new-tag{font-size:7.5px;background:var(--pink-l);color:var(--pink-d);padding:1.5px 5px;border-radius:5px;font-weight:700;letter-spacing:.5px}
+.privacy-card{margin-top:9px;background:#F0F7F3;border:1.3px dashed #CBE3D6;border-radius:14px;padding:9px 11px;font-size:9px;color:#6B907E;line-height:1.6}
+
+/* ================= Q2 设置 ================= */
+.perm{display:flex;align-items:center;gap:9px;background:var(--card);border-radius:14px;padding:9px 11px;margin-bottom:7px;box-shadow:0 3px 10px rgba(196,164,138,.09)}
+.perm .ico{width:30px;height:30px;flex:0 0 30px;font-size:14px;border-radius:10px}
+.perm .tx{flex:1;min-width:0}
+.perm b{font-size:11px;display:block}
+.perm em{font-size:8.5px;color:var(--ink3);font-style:normal;display:block;margin-top:2px}
+.perm-row{display:flex;align-items:center;gap:7px;height:34px;font-size:10.5px;border-bottom:1px dashed var(--line)}
+.perm-row:last-child{border:none}
+.perm-row .it{width:24px;height:24px;flex:0 0 24px;border-radius:8px;display:grid;place-items:center;font-size:12px}
+.perm-row .it.mint{background:var(--mint-l)}.perm-row .it.blue{background:var(--blue-l)}.perm-row .it.yellow{background:var(--yellow-l)}
+.perm-row .rt{margin-left:auto;display:flex;align-items:center}
+.pill{font-size:8.5px;padding:2.5px 7px;border-radius:7px;font-weight:600}
+.pill.ok{background:#EAF6EF;color:#5E9C79}
+.pill.warn{background:#FCF3DC;color:#C08E33}
+.sw-row{display:flex;align-items:center;height:36px;font-size:10.5px;border-bottom:1px dashed var(--line)}
+.sw-row:last-child{border:none}
+.sw-row .rt{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:9px;color:var(--ink3)}
+
+.styles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.st{display:flex;flex-direction:column;align-items:center;gap:5px}
+.st-ball{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-size:17px;
+  box-shadow:0 4px 10px rgba(196,164,138,.22)}
+.st em{font-size:8.5px;font-style:normal;color:var(--ink2)}
+.st.on em{color:var(--pink-d);font-weight:700}
+.st.on .st-ball{outline:2.2px solid var(--pink);outline-offset:2.5px}
+.st-ball.a{background:radial-gradient(circle at 34% 28%,#FFB3AB,#EC7B75 72%);color:#fff}
+.st-ball.b{background:linear-gradient(160deg,#FDF0C9,#FBE7BD);border-radius:11px;color:#9A7B4E;box-shadow:0 4px 10px rgba(190,160,120,.25)}
+.st-ball.c{background:radial-gradient(circle at 50% 50%,#FFF 0 26%,#D8EEE7 27% 60%,#BEE7DC 61%);
+  box-shadow:0 0 14px 3px rgba(95,191,174,.35)}
+.st-ball.d{background:#FFFDF8;border:1.6px solid #EBD6BE;color:var(--pink-d);font-weight:800;font-size:15px}
+
+.slider-wrap{margin-top:10px}
+.slider{position:relative;height:6px;border-radius:6px;background:#F3E7D7;margin:9px 4px 4px}
+.slider i{position:absolute;left:0;top:0;height:100%;border-radius:6px;background:linear-gradient(90deg,#F9C6C1,#EC7B75)}
+.slider .knob{position:absolute;top:-4.5px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(200,140,130,.35);transform:translateX(-50%)}
+.slider-cap{display:flex;justify-content:space-between;font-size:8px;color:var(--ink3);padding:0 2px}
+.seg{display:flex;background:#F5E9DA;border-radius:11px;padding:3px;margin:8px 0 0}
+.seg i{flex:1;text-align:center;font-size:10.5px;font-style:normal;padding:5px 0;border-radius:9px;color:var(--ink2)}
+.seg i.on{background:var(--card);color:var(--pink-d);font-weight:700;box-shadow:0 2px 6px rgba(196,164,138,.16)}
+
+/* ================= 模拟支付页 ================= */
+.screen.mock{background:#EFEFEF}
+.screen.mock::before{display:none}
+.mock .statusbar{color:#8A8A8A}
+.wx-hd{height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;background:#FFFFFF;font-size:12px;color:#191919;position:relative;z-index:2;
+  border-bottom:.5px solid #ECECEC}
+.wx-hd .bk{font-size:19px;color:#191919;line-height:1}
+.wx-hd .more{font-size:15px;color:#9A9A9A;letter-spacing:1px}
+.wx-body{flex:1;background:#F7F7F7;position:relative;z-index:2;padding:0 10px;overflow:hidden}
+.wx-merchant{background:#fff;border-radius:10px;padding:18px 14px 16px;text-align:center;margin-top:10px}
+.wx-logo{width:46px;height:46px;border-radius:11px;background:#F4F4F4;display:grid;place-items:center;font-size:23px;margin:0 auto 8px}
+.wx-merchant b{font-size:12.5px;color:#191919;display:block;font-weight:600}
+.wx-merchant em{font-size:8.5px;color:#9A9A9A;font-style:normal;display:block;margin-top:4px}
+.wx-amount{text-align:center;font-size:32px;font-weight:600;color:#191919;letter-spacing:-1px;margin:16px 0 18px;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
+.wx-amount small{font-size:17px;font-weight:500;margin-right:1px}
+.wx-rows{background:#fff;border-radius:10px;padding:2px 13px;margin-top:2px}
+.wx-rows div{display:flex;align-items:center;justify-content:space-between;height:33px;font-size:9.5px;color:#9A9A9A;border-bottom:.5px solid #F2F2F2}
+.wx-rows div:last-child{border:none}
+.wx-rows b{color:#191919;font-weight:400;font-size:9.5px}
+.wx-rows b.ok{color:#1AAD19}
+.wx-foot{text-align:center;font-size:8px;color:#BFBFBF;margin-top:14px;line-height:1.7}
+
+/* 悬浮球 */
+.ball{
+  position:absolute;right:9px;top:250px;width:46px;height:46px;border-radius:50%;
+  background:radial-gradient(circle at 34% 28%,#FFB3AB,#EC7B75 72%);
+  display:grid;place-items:center;font-size:19px;color:#fff;
+  box-shadow:0 6px 16px rgba(236,123,117,.42);
+  z-index:30;opacity:.92;
+  animation:bob 2.8s ease-in-out infinite;
+}
+.ball::after{
+  content:"+";position:absolute;right:-1px;bottom:-1px;width:15px;height:15px;border-radius:50%;
+  background:#FFFDF8;color:#EC7B75;font-size:12px;font-weight:800;display:grid;place-items:center;
+  line-height:1;box-shadow:0 2px 5px rgba(190,140,130,.3);
+}
+@keyframes bob{50%{transform:translateY(-3.5px)}}
+.ball.half{right:-33px;opacity:.85}
+.ball.half::after{display:none}
+.ball.half .grip{display:flex}
+.grip{display:none;flex-direction:column;gap:2.5px;align-items:center;margin-right:4px}
+.grip i{width:2.5px;height:2.5px;border-radius:50%;background:rgba(255,255,255,.9)}
+.ball.drag{right:16px;opacity:.62;box-shadow:0 10px 22px rgba(236,123,117,.5)}
+.ball.busy{animation:none;background:radial-gradient(circle at 34% 28%,#FFB3AB,#EC7B75 72%)}
+.ball.busy::after{display:none}
+.spin{width:20px;height:20px;border:2.4px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.edge-guide{position:absolute;right:0;top:0;bottom:0;width:3px;background:repeating-linear-gradient(#F7C7C2 0 5px,transparent 5px 10px);z-index:25;opacity:.9}
+.hint-chip{
+  position:absolute;right:46px;top:262px;z-index:31;
+  background:rgba(90,72,62,.82);color:#fff;font-size:8.5px;padding:4px 8px;border-radius:8px;
+  white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.15);
+}
+.hint-chip::after{content:"";position:absolute;right:-4px;top:50%;margin-top:-4px;width:8px;height:8px;background:rgba(90,72,62,.82);transform:rotate(45deg)}
+
+/* 底部弹层 */
+.dim{position:absolute;inset:0;background:rgba(60,44,36,.42);z-index:40;backdrop-filter:blur(1.5px)}
+.sheet{
+  position:absolute;left:0;right:0;bottom:0;z-index:41;
+  background:var(--paper);border-radius:22px 22px 0 0;padding:8px 14px 14px;
+  box-shadow:0 -10px 28px rgba(90,60,40,.24);
+  animation:slide .45s cubic-bezier(.2,.8,.3,1) both;
+}
+@keyframes slide{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}
+.sheet-hd{display:flex;align-items:center;gap:7px;margin-bottom:2px}
+.sheet-hd .ttl{font-size:15px}
+.sheet-hd .conf{margin-left:auto;font-size:8.5px;background:#EAF6EF;color:#5E9C79;padding:2.5px 7px;border-radius:7px;font-weight:600}
+.grabber{width:34px;height:4px;border-radius:4px;background:#E2D2BC;margin:0 auto 8px}
+
+.amt-edit{display:flex;align-items:baseline;justify-content:center;gap:2px;padding:8px 0 7px;border-bottom:1.8px solid #F1E1CC;margin-bottom:8px}
+.amt-edit small{font-size:13px;color:var(--pink);font-weight:600}
+.amt-edit b{font-size:29px;color:var(--pink-d);letter-spacing:-1.2px}
+.amt-edit em{font-size:17px;color:#F3B5B0;font-style:normal;font-weight:700}
+.caret{width:1.5px;height:19px;background:var(--pink);margin-left:2px;animation:blink 1.1s infinite}
+@keyframes blink{50%{opacity:0}}
+.form-row{display:flex;align-items:center;gap:8px;height:27px;font-size:10.5px;border-bottom:1px dashed var(--line)}
+.form-row .lb{color:var(--ink2);width:32px;flex:0 0 32px}
+.form-row .vl{flex:1;color:var(--ink);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.form-row .vl.ph{color:var(--ink3);font-weight:400}
+.form-row .arrow{font-size:11px;color:#DECDB8}
+.src-line{display:flex;align-items:center;gap:5px;font-size:8.5px;color:var(--ink3);margin-top:7px}
+.src-line .dot{width:4px;height:4px;border-radius:50%;background:var(--mint)}
+.sheet-btns{display:flex;gap:8px;margin-top:10px}
+.btn-ghost{flex:0 0 84px;height:38px;border-radius:13px;display:grid;place-items:center;font-size:11px;color:var(--ink2);background:#F6EADA}
+.btn-save{flex:1;height:38px;border-radius:13px;display:grid;place-items:center;color:#fff;font-size:12.5px;font-weight:700;
+  background:linear-gradient(180deg,#F79E96,#EC7B75);box-shadow:0 7px 14px rgba(236,123,117,.30)}
+
+/* 失败态 */
+.fail-icon{width:44px;height:44px;border-radius:50%;background:#FCF3DC;display:grid;place-items:center;font-size:21px;margin:4px auto 8px}
+.fail-ttl{text-align:center;font-size:14px}
+.fail-sub{text-align:center;font-size:9.5px;color:var(--ink2);line-height:1.7;margin-top:5px;padding:0 8px}
+.reason{background:#FFFDF8;border-radius:12px;padding:9px 11px;margin-top:10px;font-size:9px;color:var(--ink2);line-height:1.75}
+.reason b{color:var(--ink);font-weight:600}
+
+.caption{margin-top:12px;text-align:center;font-size:10.5px;color:#A08D7E;letter-spacing:.5px}
+.caption b{color:#C97A72;font-weight:700;margin-right:5px;letter-spacing:1px}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <svg class="doodle" style="left:6%;top:0" width="46" height="46" viewBox="0 0 46 46"><path d="M23 4l3.6 9.4 9.9.5-7.7 6.4 2.6 9.6L23 24.6l-8.4 5.3 2.6-9.6-7.7-6.4 9.9-.5z" fill="#F7D9A6"/></svg>
+  <svg class="doodle" style="right:7%;top:24px" width="40" height="40" viewBox="0 0 40 40"><path d="M20 34C8 26 4 18 8 12c4-5 10-3 12 2 2-5 8-7 12-2 4 6 0 14-12 22z" fill="#F9C9C4"/></svg>
+  <h1 class="hand">一键记账 · 原型设计</h1>
+  <p>悬浮球 · 点一下识别付款页 · 你说了算的随心记 ／ 7 屏</p>
+  <div class="swatch">
+    <i style="background:#F08C86"></i><i style="background:#5FBFAE"></i><i style="background:#EFBE72"></i>
+    <i style="background:#FBF4E8"></i><i style="background:#F09AC0"></i><i style="background:#8FA9D6"></i>
+  </div>
+</div>
+
+<div class="board">
+
+<!-- ============ Q1 我的 · 入口 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back"></span><h2 class="hand">我的</h2><span class="act" style="background:transparent;color:var(--ink3)">设置 ⚙</span></div>
+
+      <div class="me-card">
+        <div class="avatar">🐰</div>
+        <div>
+          <h3>小拾</h3>
+          <p>已记录 128 天 · 1,024 笔</p>
+        </div>
+        <div class="me-badge"><b>12</b><em>连续天</em></div>
+      </div>
+
+      <div class="sec-hd"><h3 class="hand">快捷记账</h3><a>新功能</a></div>
+      <div class="card" style="padding:2px 12px">
+        <div class="qrow">
+          <div class="ico lilac">📸</div>
+          <div class="tx">
+            <b>一键记账 <span class="new-tag">NEW</span></b>
+            <em>付款后点悬浮球，<span class="hi">自动认出金额和商户</span></em>
+          </div>
+          <div class="sw"></div>
+        </div>
+      </div>
+
+      <div class="menu" style="margin-top:9px">
+        <div class="mrow"><span class="ico pink">📒</span>账户管理<span class="rt">4 个 ›</span></div>
+        <div class="mrow"><span class="ico mint">🏷️</span>分类管理<span class="rt">30 个 ›</span></div>
+        <div class="mrow"><span class="ico yellow">🎯</span>预算设置<span class="rt">未设置 ›</span></div>
+        <div class="mrow"><span class="ico blue">🔁</span>周期账单<span class="rt">2 项 ›</span></div>
+        <div class="mrow"><span class="ico lilac">📤</span>备份与导出<span class="rt">›</span></div>
+      </div>
+
+      <div class="privacy-card">
+        🔒 所有识别都在你手机本地完成，截图不保存、不上传、不联网。
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab on"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>Q1</b>入口 · 我的页里一个开关</figcaption>
+</figure>
+
+<!-- ============ Q2 设置页 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">一键记账</h2><span class="act">已开启</span></div>
+      <p class="sub-tip" style="margin-bottom:7px">开启后屏幕上多一个小球，付完款点一下就记。</p>
+
+      <div class="card" style="padding:2px 12px">
+        <div class="perm-row"><span class="it mint">👁️</span>悬浮窗权限<span class="rt"><span class="pill ok">已授权</span></span></div>
+        <div class="perm-row"><span class="it blue">♿</span>无障碍服务<span class="rt"><span class="pill ok">已授权</span></span></div>
+        <div class="perm-row"><span class="it yellow">🔋</span>后台运行<span class="rt"><span class="pill warn">去设置</span></span></div>
+      </div>
+
+      <div class="card" style="margin-top:8px;padding:2px 12px">
+        <div class="sw-row">一键记账<span class="rt"><span class="sw big on"></span></span></div>
+        <div class="sw-row">点完震动一下<span class="rt"><span class="sw on" style="transform:scale(.85)"></span></span></div>
+        <div class="sw-row" style="border:none">只在微信/支付宝显示<span class="rt"><span class="sw on" style="transform:scale(.85)"></span></span></div>
+      </div>
+
+      <div class="sec-hd" style="margin-top:8px"><h3 class="hand">悬浮球外观</h3><a>预览</a></div>
+      <div class="styles" style="margin-top:5px">
+        <div class="st on"><div class="st-ball a">🐰</div><em>圆球</em></div>
+        <div class="st"><div class="st-ball b">✏️</div><em>便签</em></div>
+        <div class="st"><div class="st-ball c">✨</div><em>光点</em></div>
+        <div class="st"><div class="st-ball d">¥</div><em>极简</em></div>
+      </div>
+
+      <div class="slider-wrap" style="margin-top:9px">
+        <div style="display:flex;align-items:center;font-size:9.5px;color:var(--ink2)">透明度<em style="margin-left:auto;font-style:normal;color:var(--pink-d);font-weight:700;font-size:9.5px">60%</em></div>
+        <div class="slider" style="margin:8px 4px 3px"><i style="width:60%"></i><span class="knob" style="left:60%"></span></div>
+        <div class="slider-cap"><span>几乎看不见</span><span>完全不透明</span></div>
+      </div>
+
+      <div class="seg" style="margin-top:9px"><i>小</i><i class="on">中</i><i>大</i></div>
+
+      <div class="sw-row" style="margin-top:5px">贴边自动隐藏<span class="rt">只留一道小边</span></div>
+      <div class="sw-row" style="border:none">默认停在<span class="rt">屏幕右侧 ›</span></div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab on"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>Q2</b>设置 · 权限、样式、透明度</figcaption>
+</figure>
+
+<!-- ============ Q3 支付页上的悬浮球 ============ -->
+<figure class="phone">
+  <div class="screen mock">
+    <div class="statusbar"><b>12:36</b><span>●●● ⌁ ▮</span></div>
+    <div class="wx-hd"><span class="bk">‹</span><b>账单详情</b><span class="more">⋯</span></div>
+    <div class="wx-body">
+      <div class="wx-merchant">
+        <div class="wx-logo">🍔</div>
+        <b>麦当劳(艾溪湖店)</b>
+        <em>支付成功</em>
+      </div>
+      <div class="wx-amount"><small>¥</small>32.00</div>
+      <div class="wx-rows">
+        <div><span>当前状态</span><b class="ok">支付成功</b></div>
+        <div><span>支付方式</span><b>零钱</b></div>
+        <div><span>交易单号</span><b>4200002…8731</b></div>
+        <div><span>支付时间</span><b>2026-12-12 12:36:08</b></div>
+        <div><span>账单分类</span><b>餐饮美食</b></div>
+      </div>
+      <div class="wx-foot">对订单有疑问？点这里 ›</div>
+    </div>
+    <div class="ball">🐰</div>
+  </div>
+  <figcaption class="caption"><b>Q3</b>付款页上方 · 小球静候</figcaption>
+</figure>
+
+<!-- ============ Q4 贴边隐藏 ============ -->
+<figure class="phone">
+  <div class="screen mock">
+    <div class="statusbar"><b>12:36</b><span>●●● ⌁ ▮</span></div>
+    <div class="wx-hd"><span class="bk">‹</span><b>账单详情</b><span class="more">⋯</span></div>
+    <div class="wx-body">
+      <div class="wx-merchant">
+        <div class="wx-logo">🍔</div>
+        <b>麦当劳(艾溪湖店)</b>
+        <em>支付成功</em>
+      </div>
+      <div class="wx-amount"><small>¥</small>32.00</div>
+      <div class="wx-rows">
+        <div><span>当前状态</span><b class="ok">支付成功</b></div>
+        <div><span>支付方式</span><b>零钱</b></div>
+        <div><span>交易单号</span><b>4200002…8731</b></div>
+        <div><span>支付时间</span><b>2026-12-12 12:36:08</b></div>
+        <div><span>账单分类</span><b>餐饮美食</b></div>
+      </div>
+      <div class="wx-foot">对订单有疑问？点这里 ›</div>
+    </div>
+    <div class="edge-guide"></div>
+    <div class="ball half"><span class="grip"><i></i><i></i><i></i></span></div>
+    <div class="hint-chip">松手后自动吸附，只露一道边</div>
+  </div>
+  <figcaption class="caption"><b>Q4</b>贴边半隐藏 · 不挡内容</figcaption>
+</figure>
+
+<!-- ============ Q5 识别中 ============ -->
+<figure class="phone">
+  <div class="screen mock">
+    <div class="statusbar"><b>12:36</b><span>●●● ⌁ ▮</span></div>
+    <div class="wx-hd"><span class="bk">‹</span><b>账单详情</b><span class="more">⋯</span></div>
+    <div class="wx-body">
+      <div class="wx-merchant">
+        <div class="wx-logo">🍔</div>
+        <b>麦当劳(艾溪湖店)</b>
+        <em>支付成功</em>
+      </div>
+      <div class="wx-amount"><small>¥</small>32.00</div>
+      <div class="wx-rows">
+        <div><span>当前状态</span><b class="ok">支付成功</b></div>
+        <div><span>支付方式</span><b>零钱</b></div>
+        <div><span>交易单号</span><b>4200002…8731</b></div>
+        <div><span>支付时间</span><b>2026-12-12 12:36:08</b></div>
+        <div><span>账单分类</span><b>餐饮美食</b></div>
+      </div>
+      <div class="wx-foot">对订单有疑问？点这里 ›</div>
+    </div>
+    <div class="ball busy"><span class="spin"></span></div>
+    <div class="hint-chip" style="right:46px;top:216px">正在读这一页…</div>
+  </div>
+  <figcaption class="caption"><b>Q5</b>识别中 · 约 1.5 秒</figcaption>
+</figure>
+
+<!-- ============ Q6 识别结果 ============ -->
+<figure class="phone">
+  <div class="screen mock">
+    <div class="statusbar"><b>12:36</b><span>●●● ⌁ ▮</span></div>
+    <div class="wx-hd"><span class="bk">‹</span><b>账单详情</b><span class="more">⋯</span></div>
+    <div class="wx-body">
+      <div class="wx-merchant">
+        <div class="wx-logo">🍔</div>
+        <b>麦当劳(艾溪湖店)</b>
+        <em>支付成功</em>
+      </div>
+      <div class="wx-amount"><small>¥</small>32.00</div>
+      <div class="wx-rows">
+        <div><span>当前状态</span><b class="ok">支付成功</b></div>
+        <div><span>支付方式</span><b>零钱</b></div>
+      </div>
+    </div>
+    <div class="dim"></div>
+    <div class="sheet">
+      <div class="grabber"></div>
+      <div class="sheet-hd">
+        <span class="ttl hand">识别到一笔支出</span>
+        <span class="conf">信用 96%</span>
+      </div>
+      <div class="amt-edit">
+        <small>¥</small><b>32</b><em>.00</em><span class="caret"></span>
+      </div>
+      <div class="form-row"><span class="lb">类型</span><span class="vl">支出</span><span class="arrow">⌄</span></div>
+      <div class="form-row"><span class="lb">商户</span><span class="vl">麦当劳(艾溪湖店)</span><span class="arrow">⌄</span></div>
+      <div class="form-row"><span class="lb">分类</span><span class="vl"><span class="chip on" style="padding:2px 7px">🍔 午餐</span></span><span class="arrow">⌄</span></div>
+      <div class="form-row"><span class="lb">账户</span><span class="vl">微信钱包</span><span class="arrow">⌄</span></div>
+      <div class="form-row"><span class="lb">时间</span><span class="vl">12-12 12:36</span><span class="arrow">⌄</span></div>
+      <div class="src-line"><span class="dot"></span>来源：微信支付账单详情 · 已在本机识别，截图未保存</div>
+      <div class="sheet-btns">
+        <div class="btn-ghost">丢弃</div>
+        <div class="btn-save">保存这一笔</div>
+      </div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>Q6</b>确认卡 · 任何一项都能改</figcaption>
+</figure>
+
+<!-- ============ Q7 识别失败 ============ -->
+<figure class="phone">
+  <div class="screen mock">
+    <div class="statusbar"><b>12:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="wx-hd"><span class="bk">‹</span><b>账单详情</b><span class="more">⋯</span></div>
+    <div class="wx-body">
+      <div style="background:#fff;border-radius:10px;margin-top:10px;height:250px;display:grid;place-items:center;color:#D5D5D5">
+        <div style="text-align:center">
+          <div style="font-size:26px;margin-bottom:6px">🚫</div>
+          <div style="font-size:9px">此页面不支持截屏</div>
+        </div>
+      </div>
+      <div class="wx-foot" style="margin-top:10px">部分银行与支付页面会开启防截屏</div>
+    </div>
+    <div class="dim"></div>
+    <div class="sheet" style="padding-bottom:16px">
+      <div class="grabber"></div>
+      <div class="fail-icon">🤔</div>
+      <div class="fail-ttl hand">这一页没读出来</div>
+      <div class="fail-sub">页面开启了防截屏，或者金额没在文字里</div>
+      <div class="reason">
+        <b>不用重来。</b>我先把时间记成现在，你补个金额就行——分类和商户可以留空，回头再改。
+      </div>
+      <div class="sheet-btns" style="margin-top:12px">
+        <div class="btn-ghost">重试一次</div>
+        <div class="btn-save">手动填一笔</div>
+      </div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>Q7</b>失败兜底 · 不让人卡死</figcaption>
+</figure>
+
+</div>
+
+<div class="page-head" style="margin-top:56px;margin-bottom:0">
+  <p style="font-size:11px;line-height:1.9;color:#A08D7E">
+    关键路径：<b>点悬浮球 → 读屏（无障碍节点优先）→ 截图 OCR 兜底 → 确认卡 → 生成待确认账单</b><br>
+    三种状态必须有：正常识别 / 置信度低（金额留空待填）/ 完全失败（跳手动记账）
+  </p>
+</div>
+
+</body>
+</html>

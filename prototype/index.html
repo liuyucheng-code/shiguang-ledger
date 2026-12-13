@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拾光账本 · 原型设计 v1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<style>
+:root{
+  --paper:#FBF4E8;
+  --paper2:#FEF9F1;
+  --card:#FFFDF8;
+  --pink:#F08C86;
+  --pink-d:#E4756F;
+  --pink-l:#FFE7E3;
+  --pink-ll:#FFF2F0;
+  --mint:#5FBFAE;
+  --mint-l:#DBF2EC;
+  --yellow:#EFBE72;
+  --yellow-l:#FCEFD6;
+  --blue-l:#DEEAF6;
+  --lilac-l:#EAE2F5;
+  --ink:#5A483E;
+  --ink2:#A38F82;
+  --ink3:#C4B3A5;
+  --line:#EFDFC9;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 12% 6%,#FFF7EA 0,transparent 34%),
+    radial-gradient(circle at 88% 14%,#FDEFF0 0,transparent 32%),
+    radial-gradient(circle at 50% 100%,#FDF1E0 0,transparent 45%),
+    #F6EBD9;
+  padding:46px 30px 90px;
+}
+.hand{font-family:"STXingkai","华文行楷","Ma Shan Zheng","KaiTi","楷体",serif;font-weight:400;letter-spacing:1px}
+
+/* ============ 页面头 ============ */
+.page-head{max-width:1720px;margin:0 auto 42px;text-align:center;position:relative}
+.page-head h1{font-size:44px;color:var(--ink);line-height:1.1}
+.page-head p{margin-top:12px;font-size:13px;color:var(--ink2);letter-spacing:.5px}
+.swatch{display:flex;gap:9px;justify-content:center;margin-top:18px}
+.swatch i{width:26px;height:26px;border-radius:52% 48% 46% 54%/50% 46% 54% 50%;box-shadow:0 3px 8px rgba(170,140,110,.2);border:2px solid #fff}
+.doodle{position:absolute;opacity:.65}
+
+/* ============ 手机框 ============ */
+.board{display:flex;flex-wrap:wrap;gap:46px 34px;justify-content:center;max-width:1720px;margin:0 auto}
+.phone{width:320px;animation:up .6s both}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.screen{
+  position:relative;width:320px;height:664px;
+  background:var(--paper);
+  border:6px solid #FFFDF8;
+  border-radius:34px;
+  box-shadow:0 16px 34px rgba(168,138,112,.20),0 3px 8px rgba(168,138,112,.10);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.screen::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;
+  background-image:radial-gradient(#E3D2BC .7px,transparent .7px);
+  background-size:9px 9px;opacity:.4;
+}
+.statusbar{height:26px;flex:0 0 26px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:9.5px;color:var(--ink2);letter-spacing:.4px;position:relative;z-index:2}
+.statusbar b{font-weight:600;letter-spacing:1px}
+.content{flex:1;overflow:hidden;padding:0 13px;position:relative;z-index:2}
+.tabbar{
+  flex:0 0 60px;height:60px;position:relative;z-index:5;
+  background:var(--card);border-radius:24px 24px 0 0;
+  display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0 4px 8px;
+  box-shadow:0 -5px 16px rgba(198,166,140,.13);
+}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-size:9px;color:var(--ink3);padding-top:9px}
+.tab span{font-size:16px;line-height:1;filter:grayscale(.35);opacity:.7}
+.tab.on{color:var(--pink-d);font-weight:600}
+.tab.on span{filter:none;opacity:1}
+
+/* ============ 装饰 ============ */
+.deco{position:absolute;z-index:1;pointer-events:none}
+.tape{
+  position:absolute;z-index:3;height:20px;width:64px;
+  background:repeating-linear-gradient(45deg,rgba(249,203,199,.85) 0 5px,rgba(253,232,229,.9) 5px 10px);
+  border-radius:3px;opacity:.9;
+}
+.tape.grid{background:repeating-conic-gradient(#D8EEE7 0 25%,#F1F9F6 0 50%) 0 0/8px 8px;opacity:.85}
+.tape.dot{background:radial-gradient(#F8CFCB 1.4px,transparent 1.5px) 0 0/7px 7px,rgba(253,240,238,.9)}
+
+/* ============ 通用组件 ============ */
+.sub-hd{height:42px;display:flex;align-items:center;justify-content:space-between;position:relative}
+.sub-hd h2{font-size:19px;color:var(--ink)}
+.sub-hd .back{font-size:20px;color:var(--ink2);width:22px;line-height:1}
+.sub-hd .act{font-size:10.5px;color:var(--pink-d);background:var(--pink-l);padding:4px 9px;border-radius:9px;font-weight:600}
+.sub-tip{font-size:10px;color:var(--ink2);line-height:1.6;margin:-2px 0 10px}
+
+.card{background:var(--card);border-radius:16px;box-shadow:0 4px 12px rgba(196,164,138,.11);padding:11px 12px;position:relative}
+.mini{
+  background:var(--card);border-radius:14px;padding:10px 6px 9px;text-align:center;
+  box-shadow:0 4px 12px rgba(196,164,138,.11);flex:1;
+}
+.mini .mi{display:grid;place-items:center;width:22px;height:22px;border-radius:8px;font-size:13px;margin:0 auto 4px}
+.mini em{display:block;font-size:8.5px;color:var(--ink2);font-style:normal;letter-spacing:.3px}
+.mini b{display:block;font-size:11px;margin-top:2px;letter-spacing:-.2px}
+
+.item{display:flex;align-items:center;gap:9px;padding:6px 2px;border-bottom:1px dashed var(--line)}
+.item:last-child{border-bottom:none}
+.ico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;flex:0 0 34px}
+.ico.pink{background:var(--pink-l)}.ico.mint{background:var(--mint-l)}.ico.yellow{background:var(--yellow-l)}
+.ico.blue{background:var(--blue-l)}.ico.lilac{background:var(--lilac-l)}
+.meta{flex:1;min-width:0}
+.meta b{display:block;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta span{display:block;font-size:9px;color:var(--ink3);margin-top:2px}
+.amt{font-size:13px;font-weight:700;color:var(--pink-d);letter-spacing:-.3px}
+.amt.in{color:var(--mint)}
+.chev{color:#DECDB8;font-size:14px}
+
+.sec-hd{display:flex;align-items:center;justify-content:space-between;margin:10px 2px 2px}
+.sec-hd h3{font-size:15px}
+.sec-hd a{font-size:9.5px;color:var(--ink2);text-decoration:none}
+
+.chip{font-size:9.5px;padding:3px 8px;border-radius:8px;background:#F7EEE1;color:var(--ink2);white-space:nowrap;flex:0 0 auto}
+.chip.on{background:var(--pink-l);color:var(--pink-d);font-weight:600}
+
+.btn-save{
+  height:40px;border-radius:14px;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700;
+  background:linear-gradient(180deg,#F79E96,#EC7B75);box-shadow:0 7px 14px rgba(236,123,117,.32);
+}
+
+/* 进度条 */
+.bar{height:6px;border-radius:6px;background:#F3E7D7;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+
+/* ================= 01 首页 ================= */
+.home-hd{display:flex;align-items:flex-start;gap:6px;padding-top:2px;position:relative}
+.home-hd h1{font-size:37px;line-height:.95;color:#4E3B31;margin-top:8px}
+.sticky{
+  position:absolute;right:-6px;top:9px;width:104px;padding:8px 7px;
+  background:linear-gradient(160deg,#FDF0C9,#FBE7BD);transform:rotate(3deg);
+  font-size:9px;line-height:1.75;color:#9A7B4E;text-align:center;letter-spacing:.5px;
+  box-shadow:1px 3px 7px rgba(190,160,120,.25);letter-spacing:.3px;
+}
+.sticky::before{content:"";position:absolute;left:50%;top:-6px;transform:translateX(-50%) rotate(-3deg);width:34px;height:12px;background:rgba(250,225,200,.75)}
+.month-pill{
+  display:inline-flex;align-items:center;gap:4px;margin:9px auto 0;
+  background:#FBE3DF;color:#D2706A;font-size:10px;padding:4px 13px;border-radius:20px;
+  border:1.6px solid #F6CFC9;font-weight:600;
+}
+.center{text-align:center;position:relative}
+.hero{text-align:center;margin-top:7px}
+.hero-num{font-size:40px;font-weight:800;color:var(--pink-d);letter-spacing:-2px;line-height:1;font-family:"PingFang SC",system-ui,sans-serif}
+.hero-num span{font-size:20px;font-weight:700;letter-spacing:-1px}
+.hero-cap{font-size:9.5px;color:var(--ink2);margin-top:5px;letter-spacing:3px}
+.triple{display:flex;gap:6px;margin:9px 0 0}
+.rec-btn{
+  margin:11px 0 0;height:42px;border-radius:21px;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  background:linear-gradient(180deg,#FBA098,#EC7B75);color:#fff;
+  font-size:17px;letter-spacing:3px;
+  box-shadow:0 8px 16px rgba(236,123,117,.34);
+}
+.rec-btn span{width:19px;height:19px;border-radius:50%;background:rgba(255,255,255,.92);color:#EC7B75;display:grid;place-items:center;font-size:14px;font-family:sans-serif;line-height:1}
+.pending-bar{
+  margin-top:8px;height:34px;border-radius:12px;background:#FCF3DC;
+  border:1.4px dashed #EBCE95;
+  display:flex;align-items:center;gap:6px;padding:0 10px;font-size:9.5px;color:#A08248;
+}
+.pending-bar b{color:#D9982F}
+.pending-bar i{margin-left:auto;font-style:normal;color:#C9AC73}
+.dot{width:5px;height:5px;border-radius:50%;background:#EFB44A;box-shadow:0 0 0 3px rgba(239,180,74,.22)}
+
+/* ================= 02 待确认 ================= */
+.pcard{background:var(--card);border-radius:15px;padding:10px 11px 9px;margin-bottom:9px;box-shadow:0 4px 12px rgba(196,164,138,.12);border-left:3px solid var(--pink-l)}
+.pc-top{display:flex;align-items:center;gap:9px}
+.pc-src{display:inline-flex;align-items:center;gap:3px;font-size:8.5px;color:#7FA98F;background:#EAF6EF;padding:2px 6px;border-radius:6px;margin-left:4px;font-weight:600}
+.pc-src.wx{color:#5E9C79;background:#E6F4EC}
+.pc-src.ali{color:#4A8CC7;background:#E7F1FA}
+.pc-bot{display:flex;align-items:center;gap:5px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.pc-btns{margin-left:auto;display:flex;gap:6px;align-items:center}
+.pc-btns i{font-style:normal;font-size:9.5px;padding:4px 10px;border-radius:8px}
+.pc-btns .ghost{color:var(--ink3);background:#F8F1E6}
+.pc-btns .ok{color:#fff;background:linear-gradient(180deg,#F79E96,#EC7B75);font-weight:700;box-shadow:0 3px 8px rgba(236,123,117,.28)}
+.ask-card{background:#FBF1F9;border:1.4px dashed #E8CFE2;border-radius:14px;padding:9px 11px;font-size:9.5px;color:#9B7C93;line-height:1.6;display:flex;gap:7px}
+
+/* ================= 03 记一笔 ================= */
+.seg{display:flex;background:#F5E9DA;border-radius:11px;padding:3px;margin:2px 0 6px}
+.seg i{flex:1;text-align:center;font-size:10.5px;font-style:normal;padding:5px 0;border-radius:9px;color:var(--ink2)}
+.seg i.on{background:var(--card);color:var(--pink-d);font-weight:700;box-shadow:0 2px 6px rgba(196,164,138,.16)}
+.amount-line{display:flex;align-items:baseline;justify-content:center;gap:3px;padding:4px 0 6px;border-bottom:1.6px solid #F1E1CC}
+.amount-line span{font-size:15px;color:var(--pink);font-weight:600}
+.amount-line b{font-size:34px;color:var(--pink-d);letter-spacing:-1.5px}
+.amount-line em{font-size:20px;color:#F3B5B0;font-style:normal;font-weight:700}
+.caret{width:1.6px;height:22px;background:var(--pink);margin-left:1px;animation:blink 1.1s infinite}
+@keyframes blink{50%{opacity:0}}
+.cat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px 4px;margin:7px 0}
+.cat{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 0;border-radius:11px}
+.cat .ico{width:32px;height:32px;font-size:15px}
+.cat em{font-size:9px;font-style:normal;color:var(--ink2)}
+.cat.on{background:var(--pink-ll);box-shadow:inset 0 0 0 1.5px #F8CFC9}
+.cat.on em{color:var(--pink-d);font-weight:700}
+.form-row{display:flex;align-items:center;gap:8px;height:29px;font-size:10.5px;border-bottom:1px dashed var(--line)}
+.form-row .lb{color:var(--ink2);width:34px;flex:0 0 34px}
+.form-row .vl{flex:1;color:var(--ink);font-weight:500}
+.form-row .vl.ph{color:var(--ink3)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:9px}
+.key{height:32px;border-radius:10px;background:var(--card);display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--ink);box-shadow:0 2px 6px rgba(196,164,138,.10)}
+.key.sm{font-size:13px;color:var(--ink2)}
+.key.fn{background:#F6EADA;color:#B99A78}
+
+/* ================= 04 流水 ================= */
+.filter-row{display:flex;gap:5px;margin:2px 0 8px;overflow:hidden}
+.day-hd{display:flex;align-items:baseline;gap:6px;margin:6px 2px 1px}
+.day-hd b{font-size:11.5px}
+.day-hd span{font-size:8.5px;color:var(--ink3)}
+.day-hd em{margin-left:auto;font-size:9px;color:var(--ink2);font-style:normal}
+.sum-strip{display:flex;background:var(--card);border-radius:13px;padding:9px 0;margin-bottom:4px;box-shadow:0 4px 12px rgba(196,164,138,.11)}
+.sum-strip div{flex:1;text-align:center;border-right:1px dashed var(--line)}
+.sum-strip div:last-child{border:none}
+.sum-strip em{display:block;font-size:8.5px;color:var(--ink2);font-style:normal}
+.sum-strip b{display:block;font-size:12.5px;margin-top:2px;letter-spacing:-.3px}
+
+/* ================= 05 统计 ================= */
+.pie-wrap{display:flex;align-items:center;gap:8px;margin-top:8px}
+.legend{flex:1;display:flex;flex-direction:column;gap:6px}
+.lg{display:flex;align-items:center;gap:5px;font-size:9.5px;color:var(--ink2)}
+.lg i{width:7px;height:7px;border-radius:3px}
+.lg b{margin-left:auto;color:var(--ink);font-size:9.5px}
+.rank{margin-top:8px}
+.rk{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.rk .nm{font-size:9.5px;width:38px;color:var(--ink2)}
+.rk .bar{flex:1}
+.rk .vl{font-size:9.5px;font-weight:700;width:44px;text-align:right}
+
+/* ================= 06 预算 ================= */
+.budget-hero{display:flex;align-items:center;gap:12px;padding:12px}
+.budget-hero .txt em{display:block;font-size:9px;color:var(--ink2);font-style:normal}
+.budget-hero .txt b{display:block;font-size:22px;color:var(--ink);letter-spacing:-.6px;margin:2px 0 1px}
+.budget-hero .txt span{font-size:9px;color:var(--ink3)}
+.budget-row{margin-bottom:11px}
+.br-hd{display:flex;align-items:center;gap:6px;font-size:10px;margin-bottom:5px}
+.br-hd>span:first-child{font-size:12.5px;line-height:1}
+.br-hd b{font-weight:600}
+.br-hd em{margin-left:auto;font-size:9px;color:var(--ink2);font-style:normal}
+
+/* ================= 07 日历 ================= */
+.week{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:8.5px;color:var(--ink3);margin:2px 0 3px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px 0;text-align:center}
+.cell{height:33px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:10.5px;position:relative;color:var(--ink)}
+.cell.off{color:#DDCBB6}
+.cell.today{color:#fff;background:radial-gradient(circle at 50% 45%,#F0918A 0 13px,transparent 13.5px);border-radius:8px}
+.cell i{position:absolute;bottom:2px;width:3px;height:3px;border-radius:50%;background:#EFB44A}
+.cell.today i{background:#fff}
+
+/* ================= 08 我的 ================= */
+.me-card{background:linear-gradient(160deg,#FFF3EE,#FDE8E3);border-radius:18px;padding:14px;display:flex;align-items:center;gap:11px;position:relative;overflow:hidden;box-shadow:0 5px 14px rgba(214,166,158,.20)}
+.avatar{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:22px;box-shadow:0 3px 8px rgba(200,150,140,.2);flex:0 0 44px}
+.me-card h3{font-size:14px}
+.me-card p{font-size:9px;color:#B88C82;margin-top:3px}
+.me-badge{margin-left:auto;text-align:center;background:rgba(255,255,255,.75);border-radius:12px;padding:5px 9px}
+.me-badge b{display:block;font-size:15px;color:var(--pink-d);line-height:1}
+.me-badge em{font-size:8px;color:#B88C82;font-style:normal}
+.menu{background:var(--card);border-radius:16px;padding:2px 12px;box-shadow:0 4px 12px rgba(196,164,138,.11);margin-top:10px}
+.mrow{display:flex;align-items:center;gap:9px;height:39px;border-bottom:1px dashed var(--line);font-size:11px}
+.mrow:last-child{border:none}
+.mrow .ico{width:26px;height:26px;flex:0 0 26px;font-size:13px;border-radius:9px}
+.mrow .rt{margin-left:auto;font-size:9px;color:var(--ink3)}
+.privacy-card{margin-top:9px;background:#F0F7F3;border:1.3px dashed #CBE3D6;border-radius:14px;padding:9px 11px;font-size:9px;color:#6B907E;line-height:1.6}
+
+/* ================= 09 账户 ================= */
+.asset{text-align:center;padding:10px 0 12px}
+.asset em{font-size:9px;color:var(--ink2);font-style:normal;letter-spacing:2px}
+.asset b{display:block;font-size:29px;letter-spacing:-1.2px;margin-top:4px;color:var(--ink)}
+.asset span{font-size:8.5px;color:var(--ink3)}
+.acc-sec{font-size:9px;color:var(--ink2);margin:6px 3px 5px;letter-spacing:1px}
+.acc{display:flex;align-items:center;gap:9px;padding:9px 11px;background:var(--card);border-radius:14px;margin-bottom:6px;box-shadow:0 3px 10px rgba(196,164,138,.09)}
+.acc b{font-size:11.5px}
+.acc em{display:block;font-size:8.5px;color:var(--ink3);font-style:normal;margin-top:2px}
+.acc .vl{margin-left:auto;font-size:12.5px;font-weight:700;letter-spacing:-.3px}
+
+/* ================= 10 分类 ================= */
+.cat-tabs{display:flex;gap:6px;margin:2px 0 9px}
+.cgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 4px}
+.cg{display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}
+.cg em{font-size:8.5px;font-style:normal;color:var(--ink2)}
+.cg .edit{position:absolute;right:13px;top:-3px;width:14px;height:14px;border-radius:50%;background:#FFFDF8;color:#E4756F;border:1px solid #F3C9C4;font-size:10px;line-height:1;display:grid;place-items:center;font-style:normal}
+.cg.add .ico{border:1.4px dashed #DCC7AE;background:transparent;color:#C4B3A5;font-size:18px}
+
+/* ================= 11 自动记账 ================= */
+.perm{display:flex;align-items:center;gap:9px;background:var(--card);border-radius:14px;padding:9px 11px;margin-bottom:7px;box-shadow:0 3px 10px rgba(196,164,138,.09)}
+.perm .ico{width:30px;height:30px;flex:0 0 30px;font-size:14px;border-radius:10px}
+.perm b{font-size:11px;display:block}
+.perm em{font-size:8.5px;color:var(--ink3);font-style:normal;display:block;margin-top:2px}
+.sw{width:34px;height:19px;border-radius:12px;background:#E7D8C6;position:relative;flex:0 0 34px}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.sw.on{background:linear-gradient(90deg,#7FD0BF,#5FBFAE)}
+.sw.on::after{left:17px}
+.sw-row{display:flex;align-items:center;height:36px;font-size:10.5px;border-bottom:1px dashed var(--line)}
+.sw-row .rt{margin-left:auto;display:flex;align-items:center;gap:5px;font-size:9px;color:var(--ink3)}
+.acc-rate{display:flex;align-items:center;gap:9px;margin-top:8px}
+
+/* ================= 12 月度总结 ================= */
+.report{
+  border-radius:20px;padding:16px 14px;margin-top:4px;
+  background:linear-gradient(165deg,#FDF2E6,#FBE6E2 60%,#FDF0D9);
+  box-shadow:0 8px 20px rgba(212,170,150,.22);position:relative;margin-top:10px;
+}
+.report h2{font-size:25px;color:#5A483E;text-align:center;line-height:1.2}
+.report .sub{text-align:center;font-size:8.5px;color:#B08A78;margin-top:4px;letter-spacing:1px}
+.rep-num{text-align:center;margin:12px 0 4px}
+.rep-num b{font-size:32px;color:var(--pink-d);letter-spacing:-1.5px}
+.rep-num em{display:block;font-size:8.5px;color:#B08A78;font-style:normal;letter-spacing:2px;margin-top:3px}
+.rep-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+.rep-box{background:rgba(255,255,255,.72);border-radius:12px;padding:8px 9px}
+.rep-box em{display:block;font-size:8px;color:#B08A78;font-style:normal}
+.rep-box b{display:block;font-size:12px;margin-top:2px}
+.rep-note{margin-top:11px;background:rgba(255,255,255,.6);border-radius:11px;padding:9px 10px;font-size:9px;line-height:1.7;color:#95735F}
+.share-btn{margin-top:9px;height:36px;border-radius:13px;background:var(--card);border:1.4px dashed #E6C9BC;display:grid;place-items:center;font-size:10.5px;color:#C08878;font-weight:600}
+
+.caption{margin-top:12px;text-align:center;font-size:10.5px;color:#A08D7E;letter-spacing:.5px}
+.caption b{color:#C97A72;font-weight:700;margin-right:5px;letter-spacing:1px}
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <svg class="doodle" style="left:6%;top:0" width="46" height="46" viewBox="0 0 46 46"><path d="M23 4l3.6 9.4 9.9.5-7.7 6.4 2.6 9.6L23 24.6l-8.4 5.3 2.6-9.6-7.7-6.4 9.9-.5z" fill="#F7D9A6"/></svg>
+  <svg class="doodle" style="right:7%;top:24px" width="40" height="40" viewBox="0 0 40 40"><path d="M20 34C8 26 4 18 8 12c4-5 10-3 12 2 2-5 8-7 12-2 4 6 0 14-12 22z" fill="#F9C9C4"/></svg>
+  <h1 class="hand">拾光账本 · 原型设计</h1>
+  <p>清新手帐风 ／ 12 屏核心流程 ／ 自动记账 + 手动记账</p>
+  <div class="swatch">
+    <i style="background:#F08C86"></i><i style="background:#5FBFAE"></i><i style="background:#EFBE72"></i>
+    <i style="background:#FBF4E8"></i><i style="background:#F09AC0"></i><i style="background:#8FA9D6"></i>
+  </div>
+</div>
+
+<div class="board">
+
+<!-- ============ 01 首页 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="tape" style="left:-14px;top:-8px;transform:rotate(-14deg);width:52px"></div>
+      <div class="home-hd">
+        <h1 class="hand">我的账本</h1>
+        <div class="sticky">记录生活<br>也在积攒幸福</div>
+      </div>
+      <div class="center"><div class="month-pill">2026年12月 ⌄</div></div>
+      <div class="hero">
+        <div class="hero-num">3,860<span>.00</span></div>
+        <div class="hero-cap">本月支出</div>
+      </div>
+      <div class="triple">
+        <div class="mini"><span class="mi" style="background:var(--pink-l)">💳</span><em>本月预算</em><b>5,000.00</b></div>
+        <div class="mini"><span class="mi" style="background:var(--mint-l)">📊</span><em>剩余预算</em><b style="color:var(--mint)">1,140.00</b></div>
+        <div class="mini"><span class="mi" style="background:var(--yellow-l)">🍰</span><em>日均支出</em><b>128.67</b></div>
+      </div>
+      <div class="rec-btn hand">记一笔 <span>+</span></div>
+      <div class="pending-bar"><span class="dot"></span>自动识别到 <b>3</b> 笔支出待确认 <i>›</i></div>
+      <div class="sec-hd"><h3 class="hand">最近支出</h3><a>查看更多 ›</a></div>
+      <div class="list">
+        <div class="item"><div class="ico yellow">🍳</div><div class="meta"><b>早餐 · 包子豆浆</b><span>12-11 08:12 · 现金</span></div><div class="amt">-8.00</div><span class="chev">›</span></div>
+        <div class="item"><div class="ico mint">🚇</div><div class="meta"><b>地铁</b><span>12-11 08:45 · 支付宝</span></div><div class="amt">-6.00</div><span class="chev">›</span></div>
+        <div class="item"><div class="ico pink">☕</div><div class="meta"><b>瑞幸咖啡</b><span>12-11 10:30 · 微信支付</span></div><div class="amt">-19.90</div><span class="chev">›</span></div>
+        <div class="item"><div class="ico blue">🛒</div><div class="meta"><b>超市采购</b><span>12-10 19:20 · 花呗</span></div><div class="amt">-86.00</div><span class="chev">›</span></div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>01</b>首页 · 我的账本</figcaption>
+</figure>
+
+<!-- ============ 02 待确认 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">待确认</h2><span class="act">全部确认</span></div>
+      <p class="sub-tip">自动识别到的支出会先放这里，<b>确认后才计入账单</b>，避免错账。</p>
+      <div class="pcard">
+        <div class="pc-top">
+          <div class="ico yellow">🍔</div>
+          <div class="meta"><b>麦当劳(艾溪湖店)</b><span>12-11 12:36</span></div>
+          <div class="amt">-32.00</div>
+        </div>
+        <div class="pc-bot">
+          <span class="pc-src wx">微信支付</span>
+          <span class="chip on">🍔 午餐</span>
+          <span class="pc-btns"><i class="ghost">忽略</i><i class="ok">确认</i></span>
+        </div>
+      </div>
+      <div class="pcard" style="border-left-color:var(--mint-l)">
+        <div class="pc-top">
+          <div class="ico blue">🚕</div>
+          <div class="meta"><b>滴滴出行</b><span>12-11 09:02</span></div>
+          <div class="amt">-24.50</div>
+        </div>
+        <div class="pc-bot">
+          <span class="pc-src ali">支付宝</span>
+          <span class="chip on">🚕 交通</span>
+          <span class="pc-btns"><i class="ghost">忽略</i><i class="ok">确认</i></span>
+        </div>
+      </div>
+      <div class="pcard" style="border-left-color:var(--yellow-l)">
+        <div class="pc-top">
+          <div class="ico lilac">🏪</div>
+          <div class="meta"><b>天虹超市</b><span>12-10 21:15</span></div>
+          <div class="amt">-138.00</div>
+        </div>
+        <div class="pc-bot">
+          <span class="pc-src">短信</span>
+          <span class="chip on">🛒 日用品</span>
+          <span class="pc-btns"><i class="ghost">忽略</i><i class="ok">确认</i></span>
+        </div>
+      </div>
+      <div class="pcard" style="border-left-color:var(--lilac-l)">
+        <div class="pc-top">
+          <div class="ico mint">🍙</div>
+          <div class="meta"><b>罗森便利店</b><span>12-10 08:20</span></div>
+          <div class="amt">-12.00</div>
+        </div>
+        <div class="pc-bot">
+          <span class="pc-src wx">微信支付</span>
+          <span class="chip on">🍬 零食</span>
+          <span class="pc-btns"><i class="ghost">忽略</i><i class="ok">确认</i></span>
+        </div>
+      </div>
+      <div class="ask-card">
+        <span>💡</span>
+        <div>识别不准？点金额即可修改。改过一次的商户，下次会自动归到同样的分类。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab on"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>02</b>待确认队列 · 自动记账核心</figcaption>
+</figure>
+
+<!-- ============ 03 记一笔 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content" style="display:flex;flex-direction:column">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">记一笔</h2><span class="act">模板</span></div>
+      <div class="seg"><i class="on">支出</i><i>收入</i><i>转账</i></div>
+      <div class="amount-line"><span>¥</span><b>32</b><em>.00</em><span class="caret"></span></div>
+      <div class="cat-grid">
+        <div class="cat on"><div class="ico yellow">🍳</div><em>餐饮</em></div>
+        <div class="cat"><div class="ico mint">🚇</div><em>交通</em></div>
+        <div class="cat"><div class="ico pink">🛒</div><em>购物</em></div>
+        <div class="cat"><div class="ico blue">🏠</div><em>居家</em></div>
+        <div class="cat"><div class="ico lilac">🎮</div><em>娱乐</em></div>
+        <div class="cat"><div class="ico mint">💊</div><em>医疗</em></div>
+        <div class="cat"><div class="ico yellow">📚</div><em>学习</em></div>
+        <div class="cat"><div class="ico pink">⋯</div><em>更多</em></div>
+      </div>
+      <div class="form-row"><span class="lb">备注</span><span class="vl ph">点这里补充点什么…</span><span class="chev">›</span></div>
+      <div class="form-row"><span class="lb">账户</span><span class="vl">微信钱包</span><span class="chev">›</span></div>
+      <div class="form-row"><span class="lb">时间</span><span class="vl">12月11日 12:36</span><span class="chev">›</span></div>
+      <div style="display:flex;gap:5px;margin-top:8px;flex-wrap:wrap">
+        <span class="chip">常用：早餐</span><span class="chip">午饭</span><span class="chip">打车</span><span class="chip">咖啡</span>
+      </div>
+      <div class="btn-save" style="margin-top:auto">保存这一笔</div>
+      <div class="keypad" style="margin-bottom:14px">
+        <div class="key">1</div><div class="key">2</div><div class="key">3</div>
+        <div class="key">4</div><div class="key">5</div><div class="key">6</div>
+        <div class="key">7</div><div class="key">8</div><div class="key">9</div>
+        <div class="key fn">.</div><div class="key">0</div><div class="key fn" style="font-size:11px">删除</div>
+      </div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>03</b>记一笔 · 手动记账</figcaption>
+</figure>
+
+<!-- ============ 04 流水 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">账单</h2><span class="act">筛选</span></div>
+      <div class="sum-strip">
+        <div><em>收入</em><b style="color:var(--mint)">28,000.00</b></div>
+        <div><em>支出</em><b style="color:var(--pink-d)">3,860.00</b></div>
+        <div><em>结余</em><b>24,140.00</b></div>
+      </div>
+      <div class="filter-row">
+        <span class="chip on">全部</span><span class="chip">餐饮</span><span class="chip">交通</span><span class="chip">购物</span><span class="chip">更多 ⌄</span>
+      </div>
+      <div class="day-hd"><b>12月11日</b><span>今天</span><em>支出 65.90</em></div>
+      <div class="item"><div class="ico yellow">🍳</div><div class="meta"><b>早餐 · 包子豆浆</b><span>08:12 · 现金</span></div><div class="amt">-8.00</div></div>
+      <div class="item"><div class="ico mint">🚇</div><div class="meta"><b>地铁</b><span>08:45 · 支付宝</span></div><div class="amt">-6.00</div></div>
+      <div class="item"><div class="ico pink">☕</div><div class="meta"><b>瑞幸咖啡</b><span>10:30 · 微信支付</span></div><div class="amt">-19.90</div></div>
+      <div class="item"><div class="ico yellow">🍔</div><div class="meta"><b>麦当劳</b><span>12:36 · 微信支付</span></div><div class="amt">-32.00</div></div>
+      <div class="day-hd"><b>12月10日</b><span>昨天</span><em>支出 241.00</em></div>
+      <div class="item"><div class="ico blue">🛒</div><div class="meta"><b>超市采购</b><span>19:20 · 花呗</span></div><div class="amt">-86.00</div></div>
+      <div class="item"><div class="ico lilac">🎬</div><div class="meta"><b>电影票</b><span>15:00 · 微信支付</span></div><div class="amt">-58.00</div></div>
+      <div class="item"><div class="ico mint">💰</div><div class="meta"><b>工资到账</b><span>10:00 · 招商银行</span></div><div class="amt in">+28,000.00</div></div>
+      <div class="item"><div class="ico yellow">🍱</div><div class="meta"><b>外卖 · 永和大王</b><span>12:10 · 微信支付</span></div><div class="amt">-35.00</div></div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab on"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>04</b>账单流水 · 分组筛选</figcaption>
+</figure>
+
+<!-- ============ 05 统计 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">统计</h2><span class="act">2026年12月</span></div>
+      <div class="pie-wrap">
+        <svg width="112" height="112" viewBox="0 0 112 112">
+          <circle cx="56" cy="56" r="40" fill="none" stroke="#F3E7D7" stroke-width="15"/>
+          <circle cx="56" cy="56" r="40" fill="none" stroke="#F08C86" stroke-width="15"
+                  stroke-dasharray="105.5 145.8" stroke-dashoffset="0" transform="rotate(-90 56 56)"/>
+          <circle cx="56" cy="56" r="40" fill="none" stroke="#EFBE72" stroke-width="15"
+                  stroke-dasharray="52.8 198.5" stroke-dashoffset="-105.5" transform="rotate(-90 56 56)"/>
+          <circle cx="56" cy="56" r="40" fill="none" stroke="#5FBFAE" stroke-width="15"
+                  stroke-dasharray="42.7 208.6" stroke-dashoffset="-158.3" transform="rotate(-90 56 56)"/>
+          <circle cx="56" cy="56" r="40" fill="none" stroke="#A9B8E0" stroke-width="15"
+                  stroke-dasharray="50.3 201" stroke-dashoffset="-201" transform="rotate(-90 56 56)"/>
+          <text x="56" y="52" text-anchor="middle" font-size="8" fill="#A38F82">本月支出</text>
+          <text x="56" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#5A483E">3,860</text>
+        </svg>
+        <div class="legend">
+          <div class="lg"><i style="background:#F08C86"></i>餐饮 <b>42%</b></div>
+          <div class="lg"><i style="background:#EFBE72"></i>购物 <b>21%</b></div>
+          <div class="lg"><i style="background:#5FBFAE"></i>交通 <b>17%</b></div>
+          <div class="lg"><i style="background:#A9B8E0"></i>其他 <b>20%</b></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:9px;padding:10px 11px 4px">
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink2);margin-bottom:5px">
+          <span>近 7 天支出</span><span style="color:var(--mint)">↓ 比上周节省 12%</span>
+        </div>
+        <svg width="100%" height="66" viewBox="0 0 270 66" preserveAspectRatio="none">
+          <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#F08C86" stop-opacity=".28"/><stop offset="1" stop-color="#F08C86" stop-opacity="0"/>
+          </linearGradient></defs>
+          <polyline points="0,52 45,38 90,44 135,20 180,34 225,12 270,26" fill="none" stroke="#EC7B75" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+          <polygon points="0,52 45,38 90,44 135,20 180,34 225,12 270,26 270,66 0,66" fill="url(#g1)"/>
+          <circle cx="135" cy="20" r="3" fill="#fff" stroke="#EC7B75" stroke-width="2"/>
+          <circle cx="225" cy="12" r="3" fill="#fff" stroke="#EC7B75" stroke-width="2"/>
+        </svg>
+      </div>
+      <div class="sec-hd"><h3 class="hand">分类排行</h3><a>全部 ›</a></div>
+      <div class="rank">
+        <div class="rk"><span>🍳</span><span class="nm">餐饮</span><span class="bar"><i style="width:82%;background:#F08C86"></i></span><span class="vl">1,620</span></div>
+        <div class="rk"><span>🛒</span><span class="nm">购物</span><span class="bar"><i style="width:56%;background:#EFBE72"></i></span><span class="vl">810</span></div>
+        <div class="rk"><span>🚇</span><span class="nm">交通</span><span class="bar"><i style="width:40%;background:#5FBFAE"></i></span><span class="vl">656</span></div>
+      </div>
+      <div class="card" style="margin-top:4px;padding:10px 11px">
+        <div style="font-size:10.5px;font-weight:700;margin-bottom:5px">💡 消费洞察</div>
+        <div style="font-size:9px;line-height:1.95;color:var(--ink2)">
+          · 餐饮占了<b style="color:var(--pink-d)">四成</b>，其中咖啡 12 杯共 238 元<br>
+          · 周三平均花得最多，周末反而最克制<br>
+          · 大额支出 3 笔，最大一笔 620 元（11-08）
+        </div>
+      </div>
+      <div class="card" style="margin-top:7px;padding:9px 11px">
+        <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink2);margin-bottom:6px"><span>本月 vs 上月</span><span style="color:var(--mint)">支出 ↓ 9%</span></div>
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:5px"><span style="font-size:8.5px;color:var(--ink3);width:20px">本月</span><div class="bar" style="flex:1"><i style="width:88%;background:#F08C86"></i></div><b style="font-size:9px;width:34px;text-align:right">3,860</b></div>
+        <div style="display:flex;align-items:center;gap:6px"><span style="font-size:8.5px;color:var(--ink3);width:20px">上月</span><div class="bar" style="flex:1"><i style="width:97%;background:#E4CFC2"></i></div><b style="font-size:9px;width:34px;text-align:right">4,240</b></div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab on"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>05</b>统计分析 · 占比与趋势</figcaption>
+</figure>
+
+<!-- ============ 06 预算 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">预算</h2><span class="act">编辑</span></div>
+      <div class="card budget-hero">
+        <svg width="86" height="86" viewBox="0 0 86 86">
+          <circle cx="43" cy="43" r="35" fill="none" stroke="#F3E7D7" stroke-width="10"/>
+          <circle cx="43" cy="43" r="35" fill="none" stroke="#EC7B75" stroke-width="10" stroke-linecap="round"
+                  stroke-dasharray="169 220" transform="rotate(-90 43 43)"/>
+          <text x="43" y="40" text-anchor="middle" font-size="14" font-weight="700" fill="#5A483E">77%</text>
+          <text x="43" y="53" text-anchor="middle" font-size="7.5" fill="#A38F82">已用</text>
+        </svg>
+        <div class="txt">
+          <em>12 月总预算</em>
+          <b>5,000.00</b>
+          <span>已花 3,860.00 · 还能花 1,140.00</span>
+        </div>
+      </div>
+      <div class="sec-hd"><h3 class="hand">分类预算</h3><a>添加 ›</a></div>
+      <div class="card" style="margin-top:4px">
+        <div class="budget-row">
+          <div class="br-hd"><span>🍳</span><b>餐饮</b><em>1,620 / 1,800</em></div>
+          <div class="bar"><i style="width:90%;background:#F08C86"></i></div>
+        </div>
+        <div class="budget-row">
+          <div class="br-hd"><span>🛒</span><b>购物</b><em>810 / 1,000</em></div>
+          <div class="bar"><i style="width:81%;background:#EFBE72"></i></div>
+        </div>
+        <div class="budget-row">
+          <div class="br-hd"><span>🚇</span><b>交通</b><em>656 / 800</em></div>
+          <div class="bar"><i style="width:82%;background:#5FBFAE"></i></div>
+        </div>
+        <div class="budget-row">
+          <div class="br-hd"><span>🎮</span><b>娱乐</b><em>328 / 500</em></div>
+          <div class="bar"><i style="width:66%;background:#A9B8E0"></i></div>
+        </div>
+        <div class="budget-row">
+          <div class="br-hd"><span>📚</span><b>学习</b><em>99 / 300</em></div>
+          <div class="bar"><i style="width:33%;background:#B7A6D9"></i></div>
+        </div>
+        <div class="budget-row" style="margin-bottom:2px">
+          <div class="br-hd"><span>🛒</span><b>日用品</b><em>774 / 600</em><span style="color:#E4756F;font-size:8.5px;margin-left:4px">超支</span></div>
+          <div class="bar"><i style="width:100%;background:#E4756F"></i></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:8px;padding:9px 11px;display:flex;align-items:center;gap:8px">
+        <span style="font-size:15px">🗓️</span>
+        <div style="font-size:9.5px;color:var(--ink2);line-height:1.6">
+          本月还剩 <b style="color:var(--ink)">20 天</b>，剩余 1,140 元<br>
+          平均每天可以花 <b style="color:var(--pink-d)">57.00</b> 元
+        </div>
+      </div>
+      <div class="ask-card" style="background:#FDF4E6;border-color:#EFD8AE;color:#A08248">
+        <span>⚠️</span><div>日用品已超支 174 元，本月还剩 20 天，建议先从购物里调整。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab on"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>06</b>预算管理 · 超支预警</figcaption>
+</figure>
+
+<!-- ============ 07 日历 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">记账日历</h2><span class="act">2026-12</span></div>
+      <div class="week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+      <div class="cal">
+        <div class="cell off">29</div><div class="cell off">30</div>
+        <div class="cell">1<i></i></div><div class="cell">2<i></i></div><div class="cell">3</div><div class="cell">4<i></i></div><div class="cell">5<i></i></div>
+        <div class="cell">6<i></i></div><div class="cell">7<i></i></div><div class="cell">8<i></i></div><div class="cell">9</div><div class="cell">10<i></i></div><div class="cell today">11</div><div class="cell">12</div>
+        <div class="cell">13</div><div class="cell">14</div><div class="cell">15</div><div class="cell">16</div><div class="cell">17</div><div class="cell">18</div><div class="cell">19</div>
+        <div class="cell">20</div><div class="cell">21</div><div class="cell">22</div><div class="cell">23</div><div class="cell">24</div><div class="cell">25</div><div class="cell">26</div>
+        <div class="cell">27</div><div class="cell">28</div><div class="cell">29</div><div class="cell">30</div><div class="cell">31</div><div class="cell off">1</div><div class="cell off">2</div>
+      </div>
+      <div class="card" style="margin-top:10px;padding:9px 11px">
+        <div style="display:flex;align-items:baseline;gap:6px">
+          <b style="font-size:12px">12月11日 今天</b>
+          <span style="font-size:8.5px;color:var(--ink3);margin-left:auto">支出 65.90</span>
+        </div>
+        <div style="margin-top:4px">
+          <div class="item" style="padding:5px 0"><div class="ico yellow">🍳</div><div class="meta"><b>早餐 · 包子豆浆</b><span>08:12 · 现金</span></div><div class="amt">-8.00</div></div>
+          <div class="item" style="padding:5px 0"><div class="ico mint">🚇</div><div class="meta"><b>地铁</b><span>08:45 · 支付宝</span></div><div class="amt">-6.00</div></div>
+          <div class="item" style="padding:5px 0"><div class="ico pink">☕</div><div class="meta"><b>瑞幸咖啡</b><span>10:30 · 微信支付</span></div><div class="amt">-19.90</div></div>
+          <div class="item" style="padding:5px 0"><div class="ico yellow">🍔</div><div class="meta"><b>麦当劳</b><span>12:36 · 微信支付</span></div><div class="amt">-32.00</div></div>
+        </div>
+      </div>
+      <div style="text-align:center;font-size:9px;color:var(--ink3);margin-top:7px">有 <span style="color:#D2706A">•</span> 的日期当天有记账</div>
+      <div class="sum-strip" style="margin-top:8px">
+        <div><em>本月记了</em><b>18 天</b></div>
+        <div><em>漏记</em><b style="color:#D2706A">4 天</b></div>
+        <div><em>本月支出</em><b style="color:var(--pink-d)">3,860.00</b></div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      
+      <div class="tab on"><span>📅</span>日历</div>
+      <div class="tab"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>07</b>记账日历 · 补记漏账</figcaption>
+</figure>
+
+<!-- ============ 08 我的 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back"></span><h2 class="hand">我的</h2><span class="act" style="background:transparent;color:var(--ink3)">设置 ⚙</span></div>
+      <div class="me-card">
+        <div class="avatar">🐰</div>
+        <div>
+          <h3>大哥的账本</h3>
+          <p>已记录 128 天 · 2,406 笔</p>
+        </div>
+        <div class="me-badge"><b>12</b><em>连续天数</em></div>
+      </div>
+      <div class="menu">
+        <div class="mrow"><div class="ico" style="background:var(--mint-l)">💼</div>账户管理<span class="rt">6 个账户 ›</span></div>
+        <div class="mrow"><div class="ico" style="background:var(--pink-l)">🏷️</div>分类管理<span class="rt">24 个分类 ›</span></div>
+        <div class="mrow"><div class="ico" style="background:var(--yellow-l)">🤖</div>自动记账<span class="rt" style="color:var(--mint)">已开启 ›</span></div>
+        <div class="mrow"><div class="ico" style="background:var(--blue-l)">📚</div>多账本<span class="rt">日常账本 ›</span></div>
+      </div>
+      <div class="menu">
+        <div class="mrow"><div class="ico" style="background:var(--lilac-l)">☁️</div>备份与同步<span class="rt">3 天前 ›</span></div>
+        <div class="mrow"><div class="ico" style="background:#F6EADA">🔒</div>应用锁<span class="rt">未开启 ›</span></div>
+        <div class="mrow"><div class="ico" style="background:#F6EADA">📤</div>导出数据<span class="rt">CSV / Excel ›</span></div>
+        <div class="mrow"><div class="ico" style="background:#F6EADA">💬</div>意见反馈<span class="rt">›</span></div>
+      </div>
+      <div class="privacy-card">
+        🔐 所有记账数据<b>只存在这台手机</b>，自动识别到的屏幕内容不上传、不外传。开启云同步前会再次询问。
+      </div>
+      <div style="text-align:center;font-size:8.5px;color:var(--ink3);margin-top:14px">拾光账本 v1.0.0</div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab on"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>08</b>我的 · 设置入口</figcaption>
+</figure>
+
+<!-- ============ 09 账户 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">账户</h2><span class="act">+ 新建</span></div>
+      <div class="asset">
+        <em>总资产</em>
+        <b>62,480<span style="font-size:15px">.00</span></b>
+        <span>较上月 +4,120.00</span>
+      </div>
+      <div class="acc-sec">资金账户</div>
+      <div class="acc"><div class="ico" style="background:#E6F4EC">💚</div><div><b>微信钱包</b><em>零钱 + 零钱通</em></div><div class="vl">3,240.50</div></div>
+      <div class="acc"><div class="ico" style="background:#E7F1FA">💙</div><div><b>支付宝</b><em>余额 + 余额宝</em></div><div class="vl">8,102.30</div></div>
+      <div class="acc"><div class="ico" style="background:var(--pink-l)">🏦</div><div><b>招商银行 6225</b><em>储蓄卡</em></div><div class="vl">41,137.20</div></div>
+      <div class="acc-sec">信用账户</div>
+      <div class="acc"><div class="ico" style="background:var(--lilac-l)">💳</div><div><b>招行信用卡</b><em>账单日 25 · 待还 1,860</em></div><div class="vl" style="color:var(--pink-d)">-1,860.00</div></div>
+      <div class="acc"><div class="ico" style="background:var(--yellow-l)">🌸</div><div><b>花呗</b><em>待还 860.00</em></div><div class="vl" style="color:var(--pink-d)">-860.00</div></div>
+      <div class="ask-card" style="background:#F0F7F3;border-color:#CBE3D6;color:#6B907E">
+        <span>💡</span><div>账户余额会随着每笔记账自动增减，不用手动对账。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab on"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>09</b>账户管理 · 余额联动</figcaption>
+</figure>
+
+<!-- ============ 10 分类 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">分类管理</h2><span class="act">完成</span></div>
+      <div class="cat-tabs"><span class="chip on">支出分类</span><span class="chip">收入分类</span><span class="chip" style="margin-left:auto">长按拖拽排序</span></div>
+      <div class="cgrid">
+        <div class="cg"><div class="ico yellow">🍳</div><em>餐饮</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico mint">🚇</div><em>交通</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico pink">🛒</div><em>购物</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico blue">🏠</div><em>居家</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico lilac">🎮</div><em>娱乐</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico mint">💊</div><em>医疗</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico yellow">📚</div><em>学习</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico pink">✈️</div><em>旅行</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico blue">🎁</div><em>人情</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico lilac">📱</div><em>通讯</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico mint">🐱</div><em>宠物</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico yellow">💡</div><em>水电</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico pink">👗</div><em>服饰</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico blue">💄</div><em>美妆</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico lilac">💻</div><em>数码</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico mint">🏃</div><em>运动</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico yellow">🍬</div><em>零食</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico pink">🏡</div><em>房租</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico blue">🛡️</div><em>保险</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico mint">🚗</div><em>汽车</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico yellow">⛽</div><em>加油</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico pink">🅿️</div><em>停车</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico lilac">🎫</div><em>门票</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico pink">💐</div><em>鲜花</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico blue">📦</div><em>快递</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico mint">🔧</div><em>维修</em><i class="edit">−</i></div>
+        <div class="cg"><div class="ico lilac">❤️</div><em>公益</em><i class="edit">−</i></div>
+        <div class="cg add"><div class="ico">+</div><em>新建</em></div>
+      </div>
+      <div class="ask-card" style="margin-top:14px">
+        <span>🎨</span><div>每个分类可选图标和颜色，一级分类下面还能加二级（例如「餐饮 → 早餐 / 午餐 / 外卖」）。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab on"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>10</b>分类管理 · 自定义图标</figcaption>
+</figure>
+
+<!-- ============ 11 自动记账设置 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">自动记账</h2><span class="act">已开启</span></div>
+      <p class="sub-tip">开启下面的权限，支付完成后自动识别金额和商户。</p>
+      <div class="perm">
+        <div class="ico" style="background:var(--mint-l)">👁️</div>
+        <div style="flex:1"><b>无障碍服务</b><em>读取支付成功页与弹窗</em></div>
+        <div class="sw on"></div>
+      </div>
+      <div class="perm">
+        <div class="ico" style="background:var(--blue-l)">🔔</div>
+        <div style="flex:1"><b>通知使用权</b><em>读取微信 / 支付宝支付通知</em></div>
+        <div class="sw on"></div>
+      </div>
+      <div class="perm">
+        <div class="ico" style="background:var(--yellow-l)">✉️</div>
+        <div style="flex:1"><b>短信解析</b><em>银行扣款短信，需授权读取短信</em></div>
+        <div class="sw"></div>
+      </div>
+      <div class="card" style="margin-top:3px;padding:2px 11px">
+        <div class="sw-row">识别后先放「待确认」<span class="rt"><span class="sw on" style="transform:scale(.85)"></span></span></div>
+        <div class="sw-row" style="border:none">夜间免打扰<span class="rt">23:00 - 07:00</span></div>
+      </div>
+      <div class="sec-hd"><h3 class="hand">监听的应用</h3><a>管理 ›</a></div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:2px">
+        <span class="chip on">微信</span><span class="chip on">支付宝</span><span class="chip on">云闪付</span><span class="chip">招商银行</span><span class="chip">+ 添加</span>
+      </div>
+      <div class="sec-hd"><h3 class="hand">识别情况</h3><a>反馈问题 ›</a></div>
+      <div class="card" style="margin-top:3px">
+        <div class="acc-rate">
+          <div style="flex:1">
+            <div style="font-size:9px;color:var(--ink2);margin-bottom:4px">本月自动识别 46 笔 · 准确 44 笔</div>
+            <div class="bar"><i style="width:95%;background:linear-gradient(90deg,#7FD0BF,#5FBFAE)"></i></div>
+          </div>
+          <b style="font-size:15px;color:var(--mint)">95%</b>
+        </div>
+        <div style="font-size:8.5px;color:var(--ink3);margin-top:7px;line-height:1.6">最近一次：12-11 12:36 麦当劳 32.00（微信支付）</div>
+      </div>
+      <div class="ask-card" style="background:#F0F7F3;border-color:#CBE3D6;color:#6B907E;margin-top:9px">
+        <span>🔐</span><div>只在本机做文本匹配，不截图、不上传、不读聊天记录。</div>
+      </div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab on"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>11</b>自动记账设置 · 权限与规则</figcaption>
+</figure>
+
+<!-- ============ 12 月度总结 ============ -->
+<figure class="phone">
+  <div class="screen">
+    <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+    <div class="content">
+      <div class="sub-hd"><span class="back">‹</span><h2 class="hand">月度账单</h2><span class="act">11月 ›</span></div>
+      <div class="report">
+        <div class="tape" style="left:50%;top:-8px;transform:translateX(-50%) rotate(-3deg);width:56px"></div>
+        <h2 class="hand">十一月小结</h2>
+        <div class="sub">时光有痕 · 花钱有数</div>
+        <div class="rep-num">
+          <b>3,860.00</b>
+          <em>这个月一共花了</em>
+        </div>
+        <div class="rep-grid">
+          <div class="rep-box"><em>花得最多的一天</em><b>11-08 · 620.00</b></div>
+          <div class="rep-box"><em>最常去的地方</em><b>公司楼下便利店</b></div>
+          <div class="rep-box"><em>最多的一类</em><b>餐饮 42%</b></div>
+          <div class="rep-box"><em>比上月</em><b style="color:var(--mint)">省了 380.00</b></div>
+          <div class="rep-box"><em>这个月收入</em><b style="color:var(--mint)">28,000.00</b></div>
+          <div class="rep-box"><em>结余</em><b>24,140.00</b></div>
+        </div>
+        <div style="margin-top:10px;background:rgba(255,255,255,.55);border-radius:11px;padding:8px 9px">
+          <div style="font-size:8px;color:#B08A78;margin-bottom:5px">这个月的花钱节奏</div>
+          <div style="display:flex;align-items:flex-end;gap:2px;height:34px">
+            <i style="height:40%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:20%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:60%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:30%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:80%;background:#E0928C;flex:1;border-radius:2px"></i><i style="height:15%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:55%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:70%;background:#E0928C;flex:1;border-radius:2px"></i><i style="height:25%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:45%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:90%;background:#E0928C;flex:1;border-radius:2px"></i><i style="height:20%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:35%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:60%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:25%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:40%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:75%;background:#E0928C;flex:1;border-radius:2px"></i><i style="height:30%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:50%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:20%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:85%;background:#E0928C;flex:1;border-radius:2px"></i><i style="height:45%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:30%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:65%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:20%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:40%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:55%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:25%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:35%;background:#EBB3AC;flex:1;border-radius:2px"></i><i style="height:50%;background:#EBB3AC;flex:1;border-radius:2px"></i>
+          </div>
+        </div>
+        <div class="rep-note">
+          🏅 这个月你有 <b>9 天</b>没花钱，最长连续 <b>3 天</b>。咖啡喝了 12 杯，比上月少 5 杯 —— 钱包和身体都谢谢你。
+        </div>
+      </div>
+      <div class="share-btn">保存成图片 / 分享</div>
+      <div style="text-align:center;font-size:8.5px;color:var(--ink3);margin-top:7px">每月 1 日凌晨自动生成，可在「我的 - 账单总结」里翻看</div>
+    </div>
+    <div class="tabbar">
+      <div class="tab"><span>🏠</span>首页</div>
+      <div class="tab on"><span>📊</span>图表</div>
+      
+      <div class="tab"><span>📅</span>日历</div>
+      <div class="tab"><span>👤</span>我的</div>
+    </div>
+  </div>
+  <figcaption class="caption"><b>12</b>月度账单总结 · 可分享</figcaption>
+</figure>
+
+</div>
+
+<div class="page-head" style="margin-top:56px;margin-bottom:0">
+  <p style="font-size:11px;line-height:1.9;color:#A08D7E">
+    配色：珊瑚粉 <b style="color:#E4756F">#EC7B75</b>　薄荷绿 <b style="color:#5FBFAE">#5FBFAE</b>　奶油黄 <b style="color:#D9A64F">#EFBE72</b>　纸底 <b style="color:#B99A78">#FBF4E8</b><br>
+    字体：标题用毛笔手写体（Ma Shan Zheng），正文用系统圆体；卡片圆角 14-18px，虚线分隔，胶带与便利贴做点缀。
+  </p>
+</div>
+
+</body>
+</html>

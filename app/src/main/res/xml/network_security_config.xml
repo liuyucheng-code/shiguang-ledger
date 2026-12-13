@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  默认禁止明文 HTTP：API Key 走 http 等于把 Key 贴在脑门上。
+  只对本机回环开个口子，方便在模拟器/自己电脑上跑一个 OpenAI 兼容的 mock 服务调试识别链路。
+  真机上填的接口地址必须是 https。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
