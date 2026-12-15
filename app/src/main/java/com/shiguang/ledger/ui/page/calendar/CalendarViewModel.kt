@@ -40,33 +40,41 @@ data class CalendarUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
 
-    private val now = System.currentTimeMillis()
-    private val from = ATime.startOfMonth(now)
-    private val to = ATime.endOfMonthExclusive(now)
-    private val firstDate = ATime.localDate(from)
-    private val todayDate = LocalDate.now()
+    /**
+     * 「今天」必须是活的：ViewModel 会跨 Tab 切换、跨后台存活，
+     * 如果在构造时把 LocalDate.now() 存成 val，过了零点还停在昨天——
+     * 表现为「今天」高亮和「今天」文案都落在昨天那一格上。
+     * 页面回到前台或定时 tick 时调 [refreshToday] 推进。
+     */
+    private val todayFlow = MutableStateFlow(LocalDate.now())
 
-    private val selected = MutableStateFlow(todayDate)
+    private val selected = MutableStateFlow(todayFlow.value)
 
-    private val monthFlow = combine(
-        repo.observeDailyExpense(from, to),
-        repo.observeSummary(from, to)
-    ) { daily, summary ->
-        val map = daily.associate {
-            (it.day.takeLast(2).toIntOrNull() ?: 0) to it.total
+    private val monthFlow = todayFlow.flatMapLatest { today ->
+        val from = ATime.startOfMonth(ATime.startOfDay(today))
+        val to = ATime.endOfMonthExclusive(ATime.startOfDay(today))
+        val firstDate = today.withDayOfMonth(1)
+        combine(
+            repo.observeDailyExpense(from, to),
+            repo.observeSummary(from, to)
+        ) { daily, summary ->
+            val map = daily.associate {
+                (it.day.takeLast(2).toIntOrNull() ?: 0) to it.total
+            }
+            val offset = firstDate.dayOfWeek.value % 7          // 周日 = 0
+            val days = firstDate.lengthOfMonth()
+            val prevMonthLength = firstDate.minusDays(1).lengthOfMonth()
+            MonthPart(
+                monthStartMillis = from,
+                dayTotals = map,
+                expense = summary.expense,
+                recordDays = daily.count { it.total > 0 },
+                offset = offset,
+                days = days,
+                prevTail = (prevMonthLength - offset + 1..prevMonthLength).toList(),
+                nextHead = (1..((7 - (offset + days) % 7) % 7)).toList()
+            )
         }
-        val offset = firstDate.dayOfWeek.value % 7          // 周日 = 0
-        val days = firstDate.lengthOfMonth()
-        val prevMonthLength = firstDate.minusDays(1).lengthOfMonth()
-        MonthPart(
-            dayTotals = map,
-            expense = summary.expense,
-            recordDays = daily.count { it.total > 0 },
-            offset = offset,
-            days = days,
-            prevTail = (prevMonthLength - offset + 1..prevMonthLength).toList(),
-            nextHead = (1..((7 - (offset + days) % 7) % 7)).toList()
-        )
     }
 
     private val selectedFlow = selected.flatMapLatest { date ->
@@ -74,27 +82,28 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
     }
 
     val state: StateFlow<CalendarUiState> = combine(
+        todayFlow,
         monthFlow,
         selectedFlow,
         selected
-    ) { m, records, date ->
+    ) { today, m, records, date ->
         CalendarUiState(
-            monthLabel = ATime.formatMonth(now),
+            monthLabel = ATime.formatMonth(m.monthStartMillis),
             firstOffset = m.offset,
             daysInMonth = m.days,
-            todayDayOfMonth = todayDate.dayOfMonth,
+            todayDayOfMonth = today.dayOfMonth,
             dayTotals = m.dayTotals,
             monthExpense = m.expense,
             recordDays = m.recordDays,
-            missedDays = (1 until todayDate.dayOfMonth).count { !m.dayTotals.containsKey(it) },
+            missedDays = (1 until today.dayOfMonth).count { !m.dayTotals.containsKey(it) },
             prevTail = m.prevTail,
             nextHead = m.nextHead,
             selectedDay = date.dayOfMonth,
             selectedLabel = buildString {
                 append("${date.monthValue}月${date.dayOfMonth}日")
                 when (date) {
-                    todayDate -> append(" 今天")
-                    todayDate.minusDays(1) -> append(" 昨天")
+                    today -> append(" 今天")
+                    today.minusDays(1) -> append(" 昨天")
                     else -> append(" " + ATime.weekdayLabel(date))
                 }
             },
@@ -104,21 +113,39 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = CalendarUiState(
-            monthLabel = ATime.formatMonth(now),
-            firstOffset = firstDate.dayOfWeek.value % 7,
-            daysInMonth = firstDate.lengthOfMonth(),
-            todayDayOfMonth = todayDate.dayOfMonth,
-            selectedDay = todayDate.dayOfMonth
-        )
+        initialValue = run {
+            val today = todayFlow.value
+            val firstDate = today.withDayOfMonth(1)
+            CalendarUiState(
+                monthLabel = ATime.formatMonth(ATime.startOfDay(today)),
+                firstOffset = firstDate.dayOfWeek.value % 7,
+                daysInMonth = firstDate.lengthOfMonth(),
+                todayDayOfMonth = today.dayOfMonth,
+                selectedDay = today.dayOfMonth
+            )
+        }
     )
 
+    /** 页面回到前台 / 定时检查时调用：日期跨天了就推进「今天」 */
+    fun refreshToday() {
+        val today = LocalDate.now()
+        val old = todayFlow.value
+        if (today == old) return
+        // 原来选中的就是旧的「今天」、或者已经跨月了，选中项跟着落回新的一天
+        if (selected.value == old || today.month != old.month) {
+            selected.value = today
+        }
+        todayFlow.value = today
+    }
+
     fun selectDay(day: Int) {
+        val firstDate = todayFlow.value.withDayOfMonth(1)
         if (day < 1 || day > firstDate.lengthOfMonth()) return
         selected.value = firstDate.withDayOfMonth(day)
     }
 
     private data class MonthPart(
+        val monthStartMillis: Long,
         val dayTotals: Map<Int, Long>,
         val expense: Long,
         val recordDays: Int,

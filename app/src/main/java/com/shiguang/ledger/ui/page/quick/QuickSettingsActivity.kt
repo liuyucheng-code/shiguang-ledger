@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.shiguang.ledger.data.prefs.QuickPrefs
+import com.shiguang.ledger.ocr.LlmClient
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import com.shiguang.ledger.ui.component.BALL_STYLES
 import com.shiguang.ledger.ui.component.BallStyleSpec
 import com.shiguang.ledger.service.LedgerAccessibilityService
@@ -413,6 +416,11 @@ private fun QuickSettingsScreen(
                             )
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    AiBalanceBlock(
+                        apiKey = keyShown,
+                        baseUrl = baseShown.ifBlank { "https://api.deepseek.com" }
+                    )
                     Spacer(Modifier.height(6.dp))
                 }
             }
@@ -737,4 +745,135 @@ private fun AiField(
             )
         }
     }
+}
+
+/** AI 配置里的余额块：查看 / 刷新实时余额（GET {baseUrl}/user/balance） */
+@Composable
+private fun AiBalanceBlock(apiKey: String, baseUrl: String) {
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(false) }
+    var balance by remember { mutableStateOf<LlmClient.BalanceOut?>(null) }
+    var updatedAt by remember { mutableStateOf("") }
+
+    // Key / 接口地址改了，旧余额就不再可信，先清掉
+    LaunchedEffect(apiKey, baseUrl) {
+        balance = null
+        updatedAt = ""
+    }
+
+    val keyOk = apiKey.isNotBlank()
+    val query: () -> Unit = {
+        if (!loading && keyOk) {
+            loading = true
+            scope.launch {
+                val out = LlmClient.balance(
+                    LlmClient.Cfg(
+                        baseUrl = baseUrl,
+                        apiKey = apiKey.trim(),
+                        model = ""
+                    )
+                )
+                balance = out
+                loading = false
+                updatedAt = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
+            }
+        }
+    }
+
+    val current = balance
+    val ok = current != null && current.error == null && current.infos.isNotEmpty()
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(11.dp))
+            .background(Color(0xFFFFFDF8))
+            .border(1.dp, Line.copy(alpha = 0.8f), RoundedCornerShape(11.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("模型账户余额", style = TextStyle(fontSize = 9.sp, color = Ink3))
+                Spacer(Modifier.height(2.dp))
+                when {
+                    loading -> Text(
+                        "正在查询…",
+                        style = TextStyle(fontSize = 10.5.sp, color = Ink2)
+                    )
+                    current == null -> Text(
+                        if (keyOk) "点右侧查一下还剩多少钱" else "先填 Key 才能查余额",
+                        style = TextStyle(fontSize = 10.5.sp, color = Ink3)
+                    )
+                    current.error != null -> Text(
+                        current.error,
+                        style = TextStyle(fontSize = 10.sp, lineHeight = 14.sp, color = CoralDeep)
+                    )
+                    else -> {
+                        val main = current.infos.first()
+                        Text(
+                            currencyPrefix(main.currency) + main.total,
+                            style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Ink)
+                        )
+                    }
+                }
+            }
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (!keyOk || loading) PaperDeep else MintBg)
+                    .tapable(enabled = keyOk && !loading) { query() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    when {
+                        loading -> "查询中…"
+                        ok -> "刷新"
+                        else -> "查看余额"
+                    },
+                    style = TextStyle(
+                        fontSize = 10.sp,
+                        color = if (!keyOk) Ink3 else Color(0xFF5E9C79),
+                        fontWeight = FontWeight.Medium
+                    )
+                )
+            }
+        }
+        if (current != null && current.error == null && current.infos.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (current.available) "余额可用" else "余额不足，可能无法继续调用",
+                style = TextStyle(
+                    fontSize = 9.sp,
+                    color = if (current.available) Mint else CoralDeep,
+                    fontWeight = FontWeight.Medium
+                )
+            )
+            current.infos.forEachIndexed { index, info ->
+                if (index > 0) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        "${currencyPrefix(info.currency)}${info.total}",
+                        style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+                    )
+                }
+                Text(
+                    "充值 ${info.toppedUp} · 赠送 ${info.granted}",
+                    style = TextStyle(fontSize = 9.sp, color = Ink2)
+                )
+            }
+            if (updatedAt.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "更新于 $updatedAt",
+                    style = TextStyle(fontSize = 8.5.sp, color = Ink3)
+                )
+            }
+        }
+    }
+}
+
+private fun currencyPrefix(currency: String): String = when (currency.uppercase()) {
+    "CNY", "RMB" -> "¥"
+    "USD" -> "$"
+    else -> if (currency.isBlank()) "" else "$currency "
 }

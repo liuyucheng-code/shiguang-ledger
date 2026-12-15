@@ -30,6 +30,81 @@ object LlmClient {
 
     data class Out(val text: String?, val error: String?)
 
+    /** 单个币种的余额（字段值保持接口返回的字符串，如 "110.00"） */
+    data class BalanceInfo(
+        val currency: String,
+        val total: String,
+        val granted: String,
+        val toppedUp: String
+    )
+
+    data class BalanceOut(
+        val available: Boolean = false,
+        val infos: List<BalanceInfo> = emptyList(),
+        val error: String? = null
+    )
+
+    /**
+     * 查账户余额：等价于
+     * curl -s {baseUrl}/user/balance -H "Authorization: Bearer {apiKey}"
+     *
+     * 目前 DeepSeek 的 /user/balance 返回 { is_available, balance_infos: [...] }；
+     * 换成别的 OpenAI 兼容服务时该地址可能 404，会返回一句人话的错误。
+     */
+    suspend fun balance(cfg: Cfg): BalanceOut = withContext(Dispatchers.IO) {
+        var conn: HttpURLConnection? = null
+        try {
+            if (cfg.apiKey.isBlank()) return@withContext BalanceOut(error = "先填 API Key")
+            val url = cfg.baseUrl.trimEnd('/') + "/user/balance"
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8_000
+                readTimeout = 15_000
+                setRequestProperty("Authorization", "Bearer ${cfg.apiKey.trim()}")
+                setRequestProperty("Accept", "application/json")
+            }
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val raw = stream?.let { s ->
+                BufferedReader(InputStreamReader(s, Charsets.UTF_8)).use { it.readText() }
+            }.orEmpty()
+
+            if (code !in 200..299) {
+                val msg = runCatching {
+                    JSONObject(raw).optJSONObject("error")?.optString("message")
+                }.getOrNull().orEmpty()
+                val hint = if (code == 404) "（当前接口地址不支持余额查询）" else ""
+                return@withContext BalanceOut(
+                    error = "查询失败：接口返回 $code$hint${if (msg.isNotBlank()) "，${msg.take(80)}" else ""}"
+                )
+            }
+
+            val root = runCatching { JSONObject(raw) }.getOrNull()
+                ?: return@withContext BalanceOut(error = "查询失败：返回内容不是 JSON")
+            val arr = root.optJSONArray("balance_infos") ?: JSONArray()
+            val infos = buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    add(
+                        BalanceInfo(
+                            currency = o.optString("currency", ""),
+                            total = o.optString("total_balance", "0"),
+                            granted = o.optString("granted_balance", "0"),
+                            toppedUp = o.optString("topped_up_balance", "0")
+                        )
+                    )
+                }
+            }
+            if (infos.isEmpty()) return@withContext BalanceOut(error = "接口没有返回余额信息")
+            BalanceOut(available = root.optBoolean("is_available", true), infos = infos, error = null)
+        } catch (t: Throwable) {
+            BalanceOut(error = "查询失败：${t.message?.take(80) ?: "网络请求失败"}")
+        } finally {
+            runCatching { conn?.disconnect() }
+        }
+    }
+
     /**
      * 发一次对话请求，要求模型输出 JSON。
      *
