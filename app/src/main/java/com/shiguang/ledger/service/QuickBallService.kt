@@ -9,6 +9,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -102,6 +103,14 @@ class QuickBallService : Service() {
     private var pulse: ObjectAnimator? = null
     private val collapseTask = Runnable { ball?.let { collapse(it) } }
 
+    /** 上一帧的屏幕尺寸。转屏后拿它算球的相对位置，也是「尺寸到底变没变」的判据 */
+    private var lastW = 0
+    private var lastH = 0
+
+    /** 本次拖动允许的落点范围，按下时算一次就够，别每帧去问窗口 */
+    private var dragMaxX = 0
+    private var dragMaxY = 0
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
@@ -125,6 +134,21 @@ class QuickBallService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    /**
+     * 转屏必须补这一刀。
+     *
+     * 悬浮窗的 x/y 是绝对像素，屏幕尺寸一变，球不会自己跟着走：
+     * 竖屏右边那圈坐标丢到横屏就是屏幕中间，横屏的坐标丢回竖屏就直接出屏幕了
+     * （窗口还带 FLAG_LAYOUT_NO_LIMITS，跑到屏幕外照画不误，所以是「看不见」而不是「系统纠正回来」）。
+     * 这里按新屏幕重新贴边，同时也把内存里的尺寸缓存刷新掉。
+     */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        handler.post { relayoutForScreen() }
+        // 个别 ROM 在回调里拿到的还是旧尺寸，隔一拍再补一次（没变会自动跳过）
+        handler.postDelayed({ relayoutForScreen() }, 350)
+    }
 
     override fun onDestroy() {
         QuickBus.hideBall = null
@@ -183,10 +207,35 @@ class QuickBallService : Service() {
 
     private fun edgeVisiblePx(): Int = dp(EDGE_VISIBLE_DP)
 
+    /**
+     * 当前屏幕可用尺寸。
+     *
+     * 主用 displayMetrics：它是应用可用区域（不含系统栏），跟原来贴边的视觉一致；
+     * 换成窗口物理尺寸的话，横屏侧边导航栏会把球盖住。
+     *
+     * 但有个别 ROM 转屏后 displayMetrics 还停在旧方向（延迟好几帧甚至不刷新），
+     * 那种情况下横竖方向会跟窗口物理尺寸对不上，这时候才采信物理尺寸兜底。
+     */
+    private fun screenSize(): Pair<Int, Int> {
+        val m = resources.displayMetrics
+        var w = m.widthPixels
+        var h = m.heightPixels
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val b = wm.maximumWindowMetrics.bounds
+                if (b.width() > 0 && b.height() > 0 && (b.width() > b.height()) != (w > h)) {
+                    w = b.width()
+                    h = b.height()
+                }
+            }
+        }
+        return w to h
+    }
+
     private fun attachBall() {
         if (ball != null) return
         val size = sizePx()
-        val metrics = resources.displayMetrics
+        val (w, h) = screenSize()
         val v = TextView(this)
         v.gravity = Gravity.CENTER
         v.includeFontPadding = false
@@ -206,9 +255,10 @@ class QuickBallService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = if (cfg.side == 0) 0 else metrics.widthPixels - size
-            y = if (cfg.posY >= 0) cfg.posY.coerceIn(0, metrics.heightPixels - size)
-            else (metrics.heightPixels * 0.42f).toInt()
+            x = if (cfg.side == 0) 0 else w - size
+            // posY 是上次记住的绝对像素，跨方向不一定还合适，夹一下再说
+            y = if (cfg.posY >= 0) cfg.posY.coerceIn(0, (h - size).coerceAtLeast(0))
+            else (h * 0.42f).toInt()
             alpha = cfg.alpha
         }
 
@@ -219,6 +269,8 @@ class QuickBallService : Service() {
         }
         ball = v
         lp = params
+        lastW = w
+        lastH = h
         // 贴边状态开局就收进去
         if (cfg.edgeHide) {
             handler.postDelayed(collapseTask, 1200)
@@ -250,6 +302,8 @@ class QuickBallService : Service() {
         val p = lp ?: return
         if (!hiddenForCard) return
         hiddenForCard = false
+        // 球摘下来这段时间里可能转过屏，挂回去之前先按当前屏幕摆好（此时视图不在窗口，updateViewLayout 会失败，位置改在 p 上就够了）
+        relayoutForScreen(force = true)
         runCatching { wm.addView(v, p) }
         if (cfg.edgeHide) handler.postDelayed(collapseTask, 1500)
     }
@@ -306,6 +360,11 @@ class QuickBallService : Service() {
                 startY = p.y
                 moved = false
                 downAt = SystemClock.uptimeMillis()
+                // 按下时把这一屏的边界定下来（转屏后这里自然就是新值）
+                val (sw, sh) = screenSize()
+                val size = sizePx()
+                dragMaxX = (sw - size).coerceAtLeast(0)
+                dragMaxY = (sh - size).coerceAtLeast(0)
                 v.animate().alpha(1f).setDuration(120).start()
                 true
             }
@@ -316,8 +375,9 @@ class QuickBallService : Service() {
                 if (!moved && (abs(dx) > touchSlop || abs(dy) > touchSlop)) moved = true
                 if (moved) {
                     edgeHidden = false
-                    p.x = startX + dx
-                    p.y = (startY + dy).coerceIn(0, maxY())
+                    // 横竖都夹在屏幕里。窗口带 FLAG_LAYOUT_NO_LIMITS，不夹的话能一把甩到屏幕外面去
+                    p.x = (startX + dx).coerceIn(0, dragMaxX)
+                    p.y = (startY + dy).coerceIn(0, dragMaxY)
                     runCatching { wm.updateViewLayout(v, p) }
                 }
                 true
@@ -341,13 +401,49 @@ class QuickBallService : Service() {
 
     private fun maxY(): Int {
         val size = sizePx()
-        val h = resources.displayMetrics.heightPixels
-        return (h - size).coerceAtLeast(0)
+        return (screenSize().second - size).coerceAtLeast(0)
+    }
+
+    /**
+     * 按当前屏幕把球重新贴回边上。
+     *
+     * 关键是横向不再复用旧的绝对 x：只保留「偏左还是偏右」这个语义，x 由新宽度重算。
+     * 纵向按高度比例搬，屏幕矮了球不会掉出去。
+     */
+    private fun relayoutForScreen(force: Boolean = false) {
+        if (hiddenForCard) return
+        val v = ball ?: return
+        val p = lp ?: return
+        val (w, h) = screenSize()
+        if (w <= 0 || h <= 0) return
+        val oldW = if (lastW > 0) lastW else w
+        val oldH = if (lastH > 0) lastH else h
+        if (!force && w == oldW && h == oldH) return
+
+        val size = sizePx()
+        val ratio = if (oldH > 0) p.y.toFloat() / oldH else 0.42f
+        val y = (ratio * h).toInt().coerceIn(0, (h - size).coerceAtLeast(0))
+
+        val toLeft = p.x + size / 2 < oldW / 2
+        val x = when {
+            edgeHidden && toLeft -> -size + edgeVisiblePx()
+            edgeHidden -> w - edgeVisiblePx()
+            toLeft -> 0
+            else -> w - size
+        }
+
+        p.x = x
+        p.y = y
+        lastW = w
+        lastH = h
+        runCatching { wm.updateViewLayout(v, p) }
+        // 顺手把新位置记下来，服务被系统回收重启后不会又回到旧方向上的坐标
+        scope.launch { QuickPrefs.savePlace(this@QuickBallService, y, if (toLeft) 0 else 1) }
     }
 
     private fun snap(v: View) {
         val p = lp ?: return
-        val w = resources.displayMetrics.widthPixels
+        val w = screenSize().first
         val size = sizePx()
         val toLeft = p.x + size / 2 < w / 2
         val target = if (toLeft) 0 else w - size
@@ -361,7 +457,7 @@ class QuickBallService : Service() {
     private fun collapse(v: View) {
         if (!cfg.edgeHide || edgeHidden || busy) return
         val p = lp ?: return
-        val w = resources.displayMetrics.widthPixels
+        val w = screenSize().first
         val size = sizePx()
         val toLeft = p.x + size / 2 < w / 2
         edgeHidden = true
@@ -373,7 +469,7 @@ class QuickBallService : Service() {
     private fun expand(v: View) {
         if (!edgeHidden) return
         val p = lp ?: return
-        val w = resources.displayMetrics.widthPixels
+        val w = screenSize().first
         val size = sizePx()
         val toLeft = p.x + size / 2 < w / 2
         edgeHidden = false
