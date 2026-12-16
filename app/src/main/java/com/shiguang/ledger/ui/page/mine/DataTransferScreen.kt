@@ -146,7 +146,7 @@ fun DataTransferScreen(onBack: () -> Unit, onToast: (String) -> Unit) {
 
         StatStrip(
             items = listOf(
-                StripItem("本机账单", "$count 笔", Ink),
+                StripItem("本账本账单", "$count 笔", Ink),
                 StripItem("导出格式", "CSV / JSON", Ink),
                 StripItem("导入", "自动识别", Ink)
             )
@@ -161,20 +161,20 @@ fun DataTransferScreen(onBack: () -> Unit, onToast: (String) -> Unit) {
                 emoji = "📊",
                 bg = MintBg,
                 title = "导出 CSV",
-                subtitle = "Excel / WPS 双击就能看，一列一笔",
+                subtitle = "只导当前账本，Excel / WPS 双击就能看",
                 enabled = !busy
             ) {
-                if (count == 0) toast("还没有账单，导出来只有表头") else createCsv.launch(vm.defaultFileName("csv"))
+                if (count == 0) toast("当前账本还没有账单，导出来只有表头") else createCsv.launch(vm.defaultFileName("csv"))
             }
             DashedLine()
             IoRow(
                 emoji = "🗂️",
                 bg = LilacBg,
                 title = "导出完整备份",
-                subtitle = "JSON，含账户余额和分类图标，可原样导回",
+                subtitle = "JSON，含全部账本、账户余额和分类图标，可原样导回",
                 enabled = !busy
             ) {
-                if (count == 0) toast("还没有账单，导出来是空备份") else createJson.launch(vm.defaultFileName("json"))
+                createJson.launch(vm.defaultFileName("json"))
             }
         }
 
@@ -187,7 +187,7 @@ fun DataTransferScreen(onBack: () -> Unit, onToast: (String) -> Unit) {
                 emoji = "📥",
                 bg = PinkBg,
                 title = if (busy) "正在处理…" else "选择文件导入",
-                subtitle = "JSON 备份或 CSV 都行，按内容自动判断",
+                subtitle = "JSON 备份或 CSV 都行；CSV 导入当前账本",
                 enabled = !busy
             ) {
                 openFile.launch(
@@ -222,8 +222,8 @@ fun DataTransferScreen(onBack: () -> Unit, onToast: (String) -> Unit) {
 
         NoteCard(
             emoji = "🔁",
-            text = "导入是合并，不是覆盖：账户和分类按名字对上就复用，账单按「时间 + 金额 + 分类 + 支付方式 + 备注」判重，" +
-                "同一个文件导两次不会翻倍。换新手机时，先导出一份 JSON 备份最稳妥。",
+            text = "导入是合并，不是覆盖：账本、账户和分类按名字对上就复用，账单按「账本 + 时间 + 金额 + 分类 + 支付方式 + 备注」判重，" +
+                "同一个文件导两次不会翻倍。CSV 导入当前账本；JSON 备份里带着每笔账的账本名，会回到各自的账本里。",
             tone = NoteTone.Butter
         )
 

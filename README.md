@@ -2,21 +2,23 @@
 
 随手记账的安卓 app。清新手帐风，数据全部存在本机。
 
-当前进度：**M1.9（1.9.2）** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
-**AI 识别**、**账户管理 / 分类管理 / 账单导入导出**，以及 **手帐视觉体系**（奶油纸、胶带贴纸、账单按天分卡）。
-1.9.1 修的是悬浮球转屏位置错乱（详见「悬浮球转屏」一节）。
+当前进度：**1.10.0** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
+**AI 识别**、**账户管理 / 分类管理 / 账单导入导出**、**多账本**，以及 **手帐视觉体系**（奶油纸、胶带贴纸、账单按天分卡）。
+1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复（详见对应小节）。
 
 ## 怎么跑
 
 ```bash
 # 需要 JDK 17 和 Android SDK（compileSdk 34）
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/shiguang-v1.10.0-debug.apk
 ```
+
+debug 默认只打 `arm64-v8a`（约 30MB）；要在 x86_64 模拟器上跑，用 `./gradlew assembleDebug -PwithEmulator=true`（约 60MB）。
 
 `local.properties` 里的 `sdk.dir` 指向本机 SDK，换机器要改（该文件不入库）。
 
-签名：release 用本地 `keystore/shiguang.jks`，**签名文件和口令都不进仓库**，自己发版时在本地配好即可。
+签名：debug 和 release 都使用本地 `keystore/shiguang.jks`（同一把 key，覆盖安装不会报签名不一致），**签名文件和口令都不进仓库**，自己发版时在本地配好即可。
 
 ## 结构
 
@@ -26,14 +28,15 @@ app/src/main/java/com/shiguang/ledger
 ├─ MainActivity.kt           单 Activity + Compose
 ├─ data/
 │  ├─ Money.kt               金额（分）、时间、类型常量、账户类型文案
-│  ├─ entity/                RecordEntity / CategoryEntity / AccountEntity
-│  ├─ dao/                   RecordDao（含联表 VO）、CategoryDao、AccountDao（含余额统计）
-│  ├─ AppDatabase.kt         Room 数据库
+│  ├─ entity/                RecordEntity（含 ledgerId）/ CategoryEntity / AccountEntity / LedgerEntity
+│  ├─ dao/                   RecordDao（含联表 VO）、CategoryDao、AccountDao（含余额统计）、LedgerDao
+│  ├─ AppDatabase.kt         Room 数据库（version 2，含 1→2 多账本迁移）
 │  ├─ SeedData.kt            首启播种的 49 个分类、4 个账户（含 1.8 追加的那批）
-│  ├─ io/                    LedgerBackup（JSON 编解码）、LedgerCsv（CSV 编解码）
+│  ├─ io/                    LedgerBackup（JSON 编解码，带账本名）、LedgerCsv（CSV 编解码）
 │  ├─ prefs/QuickPrefs.kt    一键记账的开关、样式、透明度、停靠位置（DataStore）
-│  ├─ prefs/ProfilePrefs.kt  账本名与头像（DataStore）
-│  ├─ prefs/SetupPrefs.kt    「一次性升级做没做」的开关（默认分类补种）
+│  ├─ prefs/ProfilePrefs.kt  头像（DataStore；老版本的账本名只用于升级时搬到第一本账）
+│  ├─ prefs/LedgerPrefs.kt   当前账本 id（DataStore）
+│  ├─ prefs/SetupPrefs.kt    「一次性升级做没做」的开关（默认分类补种、多账本引导）
 │  └─ repo/                  LedgerRepository（含导入合并、判重）
 ├─ service/
 │  ├─ QuickBallService.kt        常驻悬浮球（前台服务 + WindowManager）
@@ -45,7 +48,7 @@ app/src/main/java/com/shiguang/ledger
 │  ├─ MlKitOcr.kt            离线中文 OCR（ML Kit bundled 版）
 │  └─ LlmClient.kt / AiRecognizer.kt  模型识别（文本路由 + 视觉兜底）
 └─ ui/
-   ├─ LedgerRoot.kt          4 个 Tab + NavHost（含账户 / 分类 / 数据三个二级页）
+   ├─ LedgerRoot.kt          4 个 Tab + NavHost（含账户 / 分类 / 数据 / 多账本四个二级页）
    ├─ theme/                 手帐风色板、手写字体
    ├─ component/             LedgerCard、虚线、胶带、金额、键盘、BallStyles、RecordText、EmojiPicker、ConfirmDialog
    └─ page/                  home / record / bills / stats / calendar / mine / quick
@@ -57,8 +60,9 @@ app/src/main/java/com/shiguang/ledger
 2. **账户余额不冗余**，一律「初始余额 + 收入 − 支出」实时算，删改记录不会算错。
 3. **分类用归档不删**，避免历史记录的 `categoryId` 悬空。
 4. **`RecordEntity.externalId` 是给 M2 自动记账留的去重键**，手工记账为 null。
-5. **`fallbackToDestructiveMigration` 只在 M1 用**。发版前必须换成真实迁移，否则升级会清库。
-6. **一键记账不改表结构**。识别结果进确认卡，用户点保存才写 `records`（`source = AUTO`、`merchant` 有值），所以不需要 pending 表，也不用升 Room 版本。
+5. **Room 迁移必须是真的**。`fallbackToDestructiveMigration` 已移除；改表结构就升版本号 + 写 `Migration`，并在 `app/schemas/` 留 schema。
+6. **一键记账不改表结构**。识别结果进确认卡，用户点保存才写 `records`（`source = AUTO`、`merchant` 有值），所以不需要 pending 表。
+7. **账单按账本隔离，账户和分类全局共用**。所有账单查询都带 `ledgerId`，Repository 里统一按当前账本 `flatMapLatest`；新增记账自动落当前账本，别绕过 Repository 直接写 DAO。
 
 ## UI 的唯一真源
 
@@ -358,11 +362,39 @@ ViewModel 会跨 Tab、跨后台存活，App 前一天打开过、第二天回�
 修复：`todayFlow` 改为可推进的状态，页面 `ON_RESUME` 时刷新，停留页面每 30 秒对一次表；
 跨天后本月数据、`今天` 高亮、`今天 / 昨天` 文案、漏记天数一起重算，原选中项若是旧「今天」或已跨月则自动落到新的一天。
 
+## 多账本（1.10.0）
+
+**用户视角**：我的 → 多账本 → 新建「出差账本」（选图标、起名）→ 自动切过去。之后首页、账单、统计、日历、我的页的「已记录 N 天 / N 笔」都只看当前账本；在管理页点另一本即可切换，首页大标题跟着变成当前账本名。删除账本会连里面的账单一起删，至少留一本。
+
+**口径**
+
+- **账单隔离**：`records.ledgerId` 归属账本；所有列表 / 汇总 / 统计 / 日历 / 连续天数 / 撤销最近一笔都按当前账本过滤。
+- **账户和分类共用**：出差刷的也是微信 / 支付宝，账户余额按全部账单实时算，不会因为切账本变少；分类管理也是同一套。
+- **当前账本**：`LedgerPrefs`（DataStore `ledger`）只存一个 id；如果它指向已删账本，自动回落到第一本。
+- **新建自动切换**；重名拦住（≤14 字，和首页标题自适应口径一致）；编辑弹层里可改名字和图标，删除入口也在里面。
+- **一键记账 / 记一笔**：`repo.addRecord()` 内部取当前账本，调用方不用传；`undoLatest()` 也只撤当前账本最近一笔。
+- **导入导出**：CSV 只导 / 只导当前账本；JSON 完整备份带 `ledgers` 数组和每笔的 `ledger` 名，导入按账本名对齐（没有的新建），老备份没有 `ledger` 字段就落到当前账本；判重指纹加上了 `ledgerId`，不同账本的同额同秒账单不会被误判重复。
+
+**数据库迁移（1 → 2）**
+
+- 新建 `ledgers` 表 + `index_ledgers_sortOrder`，插入 id=1 的默认账本（占位名「日常账本」）。
+- `records` 加 `ledgerId INTEGER NOT NULL DEFAULT 1` + 索引，老账单全归到默认账本。
+- 启动时 `LedgerApp` 用 `SetupPrefs.ledgerBootstrapped` 只跑一次：把老版本 `ProfilePrefs` 里的账本名（如「大哥的账本」）搬到第一本账上；之后改名不会再被覆盖。
+- `AppDatabase` 版本升到 2，`addMigrations(MIGRATION_1_2)` 替换掉 `fallbackToDestructiveMigration()`，升级不清库。`app/schemas/.../2.json` 由 KSP 导出。
+
+**改了哪些文件**
+
+- 新增：`data/entity/LedgerEntity.kt`、`data/dao/LedgerDao.kt`、`data/prefs/LedgerPrefs.kt`、`ui/page/mine/LedgerManagerScreen.kt`、`ui/page/mine/LedgerManagerViewModel.kt`
+- 改动：`RecordEntity` / `RecordDao`（全部查询带 `ledgerId`）、`AppDatabase`、`LedgerRepository`（账本 CRUD + 当前账本 flow + 导入导出）、`LedgerBackup`、`LedgerApp`、`LedgerRoot`、`MineScreen` / `MineViewModel`、`HomeScreen` / `HomeViewModel`、`DataTransferScreen` / `DataTransferViewModel`
+- 首页 / 账单 / 统计 / 日历 / 记一笔 / 确认卡的 ViewModel 一行没改：它们调的还是 `repo.observeXxx()`，切换账本由 Repository 内部 `flatMapLatest` 自动重查。
+
+**验证**：`assembleDebug` 通过；`2.json` 的表结构、索引、`ledgerId` 默认值与迁移脚本逐项核对一致。（真机升级 / 切换待实测。）
+
 ## 下一站（M2）
 
 原计划的自动记账（通知/短信/无障碍三条采集通道 + 待确认队列）往后放，等一键记账在真机上跑一段时间、拿到识别率再说。
-真正值得先补的：预算、月度总结、多账本，以及发版前必须换掉的 Room 真实迁移。
-（账户管理、分类管理已在 1.8.0 补齐；1.8.0 只加数据不改表，所以还没被迁移问题咬到。）
+真正值得先补的：预算、月度总结，以及自动备份。
+（账户管理、分类管理已在 1.8.0 补齐；多账本和 Room 真实迁移已在 1.10.0 补齐。）
 
 ## 许可
 

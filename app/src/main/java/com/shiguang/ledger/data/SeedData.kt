@@ -9,6 +9,10 @@ import com.shiguang.ledger.data.entity.CategoryEntity
  */
 object SeedData {
 
+    /** 多账本：迁移脚本 / 首次播种用的占位名，启动后会换成「账本资料」里原来的名字 */
+    const val DEFAULT_LEDGER_NAME = "日常账本"
+    const val DEFAULT_LEDGER_EMOJI = "📒"
+
     val expenseCategories: List<Pair<String, String>> = listOf(
         "餐饮" to "🍜",
         "买菜" to "🥬",

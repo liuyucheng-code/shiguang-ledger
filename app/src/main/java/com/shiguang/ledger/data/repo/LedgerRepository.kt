@@ -1,5 +1,7 @@
 package com.shiguang.ledger.data.repo
 
+import android.content.Context
+import androidx.room.withTransaction
 import com.shiguang.ledger.data.ATime
 import com.shiguang.ledger.data.AccountType
 import com.shiguang.ledger.data.AppDatabase
@@ -10,19 +12,27 @@ import com.shiguang.ledger.data.dao.AccountStat
 import com.shiguang.ledger.data.dao.CategoryRank
 import com.shiguang.ledger.data.dao.CategoryStat
 import com.shiguang.ledger.data.dao.DayTotal
+import com.shiguang.ledger.data.dao.LedgerStat
 import com.shiguang.ledger.data.dao.RangeSummary
 import com.shiguang.ledger.data.dao.RecordItem
 import com.shiguang.ledger.data.entity.AccountEntity
 import com.shiguang.ledger.data.entity.CategoryEntity
+import com.shiguang.ledger.data.entity.LedgerEntity
 import com.shiguang.ledger.data.entity.RecordEntity
 import com.shiguang.ledger.data.io.BackupAccount
 import com.shiguang.ledger.data.io.BackupCategory
+import com.shiguang.ledger.data.io.BackupLedger
 import com.shiguang.ledger.data.io.BackupRecord
 import com.shiguang.ledger.data.io.LedgerBackup
 import com.shiguang.ledger.data.io.LedgerBackupCodec
 import com.shiguang.ledger.data.io.LedgerCsv
+import com.shiguang.ledger.data.prefs.LedgerPrefs
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 
 /** 一次导入的结果，给界面报账用 */
 data class ImportReport(
@@ -32,18 +42,126 @@ data class ImportReport(
     val duplicates: Int = 0,
     /** 文件里读不出日期/金额的行 */
     val failed: Int = 0,
-    /** 顺带新建的账户 / 分类 */
+    /** 顺带新建的账户 / 分类 / 账本 */
     val accountsAdded: Int = 0,
-    val categoriesAdded: Int = 0
+    val categoriesAdded: Int = 0,
+    val ledgersAdded: Int = 0
 )
 
-class LedgerRepository(private val db: AppDatabase) {
+@OptIn(ExperimentalCoroutinesApi::class)
+class LedgerRepository(
+    private val db: AppDatabase,
+    private val appContext: Context
+) {
 
     private val recordDao = db.recordDao()
     private val categoryDao = db.categoryDao()
     private val accountDao = db.accountDao()
+    private val ledgerDao = db.ledgerDao()
 
-    // ---------- 观察 ----------
+    /**
+     * 当前账本 id。prefs 里记的 id 如果指向已删除的账本，自动回落到第一本，
+     * 这样删掉当前账本后不会出现「所有页面都是空的」。
+     */
+    private val ledgerIdFlow: Flow<Long> = combine(
+        LedgerPrefs.currentFlow(appContext),
+        ledgerDao.observeAll()
+    ) { id, list ->
+        if (list.any { it.id == id }) id else list.firstOrNull()?.id ?: LedgerPrefs.DEFAULT_ID
+    }.distinctUntilChanged()
+
+    // ---------- 账本 ----------
+
+    fun observeLedgers(): Flow<List<LedgerEntity>> = ledgerDao.observeAll()
+
+    fun observeLedgerStats(): Flow<List<LedgerStat>> = ledgerDao.observeStats()
+
+    fun observeCurrentLedger(): Flow<LedgerEntity?> =
+        combine(ledgerIdFlow, ledgerDao.observeAll()) { id, list ->
+            list.firstOrNull { it.id == id } ?: list.firstOrNull()
+        }
+
+    suspend fun currentLedgerId(): Long = ledgerIdFlow.first()
+
+    suspend fun switchLedger(id: Long) {
+        require(ledgerDao.findById(id) != null) { "账本不存在" }
+        LedgerPrefs.setCurrent(appContext, id)
+    }
+
+    /** 新建账本并切过去。名字不能和已有账本重名 */
+    suspend fun createLedger(name: String, emoji: String): Long {
+        val clean = validLedgerName(name, excludeId = 0L)
+        val order = (ledgerDao.maxSortOrder() ?: -1) + 1
+        val id = ledgerDao.insert(
+            LedgerEntity(
+                name = clean,
+                emoji = emoji.ifBlank { SeedData.DEFAULT_LEDGER_EMOJI },
+                sortOrder = order
+            )
+        )
+        require(id > 0) { "保存失败，换个名字再试" }
+        LedgerPrefs.setCurrent(appContext, id)
+        return id
+    }
+
+    suspend fun updateLedger(id: Long, name: String, emoji: String) {
+        val old = ledgerDao.findById(id) ?: throw IllegalStateException("账本已不存在")
+        val clean = validLedgerName(name, excludeId = id)
+        ledgerDao.update(old.copy(name = clean, emoji = emoji.ifBlank { old.emoji }))
+    }
+
+    /** 删除账本：里面的账单一起删（事务内完成）；至少留一本；删的是当前账本就切到第一本 */
+    suspend fun deleteLedger(id: Long) {
+        val all = ledgerDao.all()
+        require(all.size > 1) { "至少得留一个账本" }
+        val target = all.firstOrNull { it.id == id } ?: throw IllegalStateException("账本已不存在")
+        val wasCurrent = LedgerPrefs.currentNow(appContext) == target.id
+        db.withTransaction {
+            recordDao.deleteByLedger(id)
+            ledgerDao.deleteById(id)
+        }
+        if (wasCurrent) {
+            ledgerDao.all().firstOrNull()?.let { LedgerPrefs.setCurrent(appContext, it.id) }
+        }
+    }
+
+    private suspend fun validLedgerName(name: String, excludeId: Long): String {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "账本名不能为空" }
+        require(clean.length <= 14) { "账本名最多 14 个字" }
+        val dup = ledgerDao.all().firstOrNull { it.id != excludeId && it.name == clean }
+        require(dup == null) { "已经有同名账本「$clean」了" }
+        return clean
+    }
+
+    /**
+     * 首次启动 / 升级到多账本时的第一本账。
+     * 老版本把账本名存在 ProfilePrefs 里，这里把它搬到 ledgers 表；
+     * 只跑一次（调用方靠 SetupPrefs.ledgerBootstrapped 控制），之后用户改名不会被覆盖。
+     */
+    suspend fun bootstrapLedger(preferredName: String) {
+        val pref = preferredName.trim().take(14)
+        val all = ledgerDao.all()
+        if (all.isEmpty()) {
+            ledgerDao.insert(
+                LedgerEntity(
+                    name = pref.ifBlank { SeedData.DEFAULT_LEDGER_NAME },
+                    emoji = SeedData.DEFAULT_LEDGER_EMOJI,
+                    sortOrder = 0
+                )
+            )
+            return
+        }
+        // 迁移脚本插的是占位名「日常账本」；只有一本且还是占位名时才换成用户原来的名字
+        if (all.size == 1 && pref.isNotEmpty()) {
+            val only = all.first()
+            if (only.name == SeedData.DEFAULT_LEDGER_NAME && pref != only.name) {
+                ledgerDao.update(only.copy(name = pref))
+            }
+        }
+    }
+
+    // ---------- 观察（全部只看当前账本） ----------
 
     fun observeCategories(): Flow<List<CategoryEntity>> = categoryDao.observeAll()
 
@@ -55,32 +173,35 @@ class LedgerRepository(private val db: AppDatabase) {
 
     fun observeCategoryStats(type: Int): Flow<List<CategoryStat>> = categoryDao.observeStats(type)
 
-    fun observeRecent(limit: Int = 30): Flow<List<RecordItem>> = recordDao.observeRecent(limit)
+    fun observeRecent(limit: Int = 30): Flow<List<RecordItem>> =
+        ledgerIdFlow.flatMapLatest { recordDao.observeRecent(it, limit) }
 
     fun observeBetween(from: Long, to: Long): Flow<List<RecordItem>> =
-        recordDao.observeBetween(from, to)
+        ledgerIdFlow.flatMapLatest { recordDao.observeBetween(it, from, to) }
 
     fun observeSummary(from: Long, to: Long): Flow<RangeSummary> =
-        recordDao.observeSummary(from, to)
+        ledgerIdFlow.flatMapLatest { recordDao.observeSummary(it, from, to) }
 
     fun observeExpenseSum(from: Long, to: Long): Flow<Long> =
-        recordDao.observeExpenseSum(from, to)
+        ledgerIdFlow.flatMapLatest { recordDao.observeExpenseSum(it, from, to) }
 
     fun observeExpenseByCategory(from: Long, to: Long): Flow<List<CategoryRank>> =
-        recordDao.observeExpenseByCategory(from, to)
+        ledgerIdFlow.flatMapLatest { recordDao.observeExpenseByCategory(it, from, to) }
 
     fun observeDailyExpense(from: Long, to: Long): Flow<List<DayTotal>> =
-        recordDao.observeDailyExpense(from, to)
+        ledgerIdFlow.flatMapLatest { recordDao.observeDailyExpense(it, from, to) }
 
-    fun observeTotalCount(): Flow<Int> = recordDao.observeTotalCount()
+    fun observeTotalCount(): Flow<Int> =
+        ledgerIdFlow.flatMapLatest { recordDao.observeTotalCount(it) }
 
-    fun observeDistinctDays(): Flow<List<String>> = recordDao.observeDistinctDays()
+    fun observeDistinctDays(): Flow<List<String>> =
+        ledgerIdFlow.flatMapLatest { recordDao.observeDistinctDays(it) }
 
     // ---------- 写入 ----------
 
     /**
      * 记一笔。返回新记录的 id。
-     * 金额传正数，方向由 type 决定。
+     * 金额传正数，方向由 type 决定。自动落到当前账本。
      */
     suspend fun addRecord(
         amountCents: Long,
@@ -96,8 +217,10 @@ class LedgerRepository(private val db: AppDatabase) {
         require(amountCents > 0) { "金额必须大于 0" }
         require(occurredAt > 0) { "发生时间不合法" }
         require(type == RecordType.EXPENSE || type == RecordType.INCOME || type == RecordType.TRANSFER)
+        val ledgerId = ledgerIdFlow.first()
         return recordDao.insert(
             RecordEntity(
+                ledgerId = ledgerId,
                 amountCents = amountCents,
                 type = type,
                 categoryId = categoryId,
@@ -117,9 +240,10 @@ class LedgerRepository(private val db: AppDatabase) {
 
     suspend fun findRecord(id: Long): RecordEntity? = recordDao.findById(id)
 
-    /** 撤消最近一笔，返回被删掉的那条，便于提示「已撤消」 */
+    /** 撤消当前账本最近一笔，返回被删掉的那条，便于提示「已撤消」 */
     suspend fun undoLatest(): RecordItem? {
-        val latest = recordDao.observeRecent(1).first().firstOrNull() ?: return null
+        val ledgerId = ledgerIdFlow.first()
+        val latest = recordDao.observeRecent(ledgerId, 1).first().firstOrNull() ?: return null
         recordDao.deleteById(latest.id)
         return latest
     }
@@ -234,6 +358,15 @@ class LedgerRepository(private val db: AppDatabase) {
         if (accountDao.count() == 0) {
             accountDao.insertAll(SeedData.accountEntities())
         }
+        if (ledgerDao.count() == 0) {
+            ledgerDao.insert(
+                LedgerEntity(
+                    name = SeedData.DEFAULT_LEDGER_NAME,
+                    emoji = SeedData.DEFAULT_LEDGER_EMOJI,
+                    sortOrder = 0
+                )
+            )
+        }
     }
 
     /**
@@ -285,11 +418,14 @@ class LedgerRepository(private val db: AppDatabase) {
 
     // ---------- 导出 ----------
 
-    suspend fun recordCount(): Int = recordDao.count()
+    /** 当前账本的账单数（数据页显示、判断导出是否只有表头） */
+    suspend fun recordCount(): Int = recordDao.countInLedger(ledgerIdFlow.first())
 
-    suspend fun exportCsv(): String = LedgerCsv.encode(recordDao.allForExport())
+    /** CSV 只导当前账本 */
+    suspend fun exportCsv(): String =
+        LedgerCsv.encode(recordDao.allForExport(ledgerIdFlow.first()))
 
-    /** 完整备份：账户初始余额 + 分类图标 + 全部账单 */
+    /** 完整备份：账户初始余额 + 分类图标 + 全部账本 + 全部账单 */
     suspend fun exportBackupJson(): String = LedgerBackupCodec.encode(exportBackup())
 
     suspend fun exportBackup(): LedgerBackup {
@@ -299,7 +435,9 @@ class LedgerRepository(private val db: AppDatabase) {
         val categories = categoryDao.all()
             .filter { !it.archived }
             .map { BackupCategory(it.name, it.emoji, it.type) }
-        val records = recordDao.allForExport().map { row ->
+        val ledgers = ledgerDao.all()
+            .map { BackupLedger(it.name, it.emoji) }
+        val records = recordDao.allForExportAll().map { row ->
             BackupRecord(
                 occurredAt = row.occurredAt,
                 type = row.type,
@@ -308,12 +446,14 @@ class LedgerRepository(private val db: AppDatabase) {
                 merchant = row.merchant,
                 source = row.source,
                 categoryName = row.categoryName,
-                accountName = row.accountName
+                accountName = row.accountName,
+                ledgerName = row.ledgerName
             )
         }
         return LedgerBackup(
             accounts = accounts,
             categories = categories,
+            ledgers = ledgers,
             records = records,
             exportedAt = System.currentTimeMillis()
         )
@@ -324,6 +464,7 @@ class LedgerRepository(private val db: AppDatabase) {
     suspend fun importBackupJson(text: String): ImportReport =
         importBackup(LedgerBackupCodec.decode(text))
 
+    /** CSV 导入当前账本 */
     suspend fun importCsvText(text: String): ImportReport {
         val parsed = LedgerCsv.decode(text)
         val report = importBackup(LedgerBackup(records = parsed.records))
@@ -333,24 +474,58 @@ class LedgerRepository(private val db: AppDatabase) {
     /**
      * 合并导入。
      *
-     * 账户和分类按名字对齐（没有的新建、归档了的复活），账单按
-     * 「发生时间+金额+分类+账户+备注+商户」算指纹去重：同一个文件导两次，
+     * 账本、账户、分类按名字对齐（没有的新建、归档了的复活），账单按
+     * 「账本+发生时间+金额+分类+账户+备注+商户」算指纹去重：同一个文件导两次，
      * 第二次全是「重复跳过」。所以这个操作天然幂等，不会把账翻倍。
+     * 老备份 / CSV 里没有账本名，统一落到当前账本。
      */
     suspend fun importBackup(backup: LedgerBackup): ImportReport {
-        if (backup.records.isEmpty() && backup.accounts.isEmpty() && backup.categories.isEmpty()) {
+        if (backup.records.isEmpty() && backup.accounts.isEmpty() &&
+            backup.categories.isEmpty() && backup.ledgers.isEmpty()
+        ) {
             throw IllegalArgumentException("文件里没有可导入的数据")
         }
 
         var accountsAdded = 0
         var categoriesAdded = 0
+        var ledgersAdded = 0
 
+        val defaultLedgerId = ledgerIdFlow.first()
+        val ledgerIds = HashMap<String, Long>()
+        val existingLedgers = ledgerDao.all().associateBy { it.name.trim() }.toMutableMap()
         val accountIds = HashMap<String, Long>()
         val categoryIds = HashMap<String, Long>()
         val existingAccounts = accountDao.all().associateBy { it.name.trim() }.toMutableMap()
         val existingCategories = categoryDao.all()
             .associateBy { it.name.trim() + "|" + it.type }
             .toMutableMap()
+
+        suspend fun ensureLedger(rawName: String, emoji: String): Long {
+            val name = rawName.trim().take(14)
+            if (name.isEmpty()) return defaultLedgerId
+            ledgerIds[name]?.let { return it }
+
+            val hit = existingLedgers[name]
+            val id = if (hit != null) {
+                hit.id
+            } else {
+                val order = (ledgerDao.maxSortOrder() ?: -1) + 1
+                val newId = ledgerDao.insert(
+                    LedgerEntity(
+                        name = name,
+                        emoji = emoji.ifBlank { SeedData.DEFAULT_LEDGER_EMOJI },
+                        sortOrder = order
+                    )
+                )
+                if (newId > 0) {
+                    ledgersAdded++
+                    existingLedgers[name] = LedgerEntity(id = newId, name = name, emoji = emoji)
+                }
+                newId
+            }
+            ledgerIds[name] = id
+            return id
+        }
 
         suspend fun ensureAccount(
             rawName: String,
@@ -416,14 +591,16 @@ class LedgerRepository(private val db: AppDatabase) {
             return id
         }
 
+        backup.ledgers.forEach { ensureLedger(it.name, it.emoji) }
         backup.accounts.forEach { ensureAccount(it.name, it.emoji, it.type, it.initialCents) }
         backup.categories.forEach { ensureCategory(it.name, it.emoji, it.type) }
 
-        val seen = HashSet<String>(recordDao.count() * 2)
-        recordDao.all().forEach {
+        val allExisting = recordDao.all()
+        val seen = HashSet<String>(allExisting.size * 2)
+        allExisting.forEach {
             seen.add(
                 fingerprint(
-                    it.occurredAt, it.type, it.amountCents,
+                    it.ledgerId, it.occurredAt, it.type, it.amountCents,
                     it.categoryId, it.accountId, it.note, it.merchant
                 )
             )
@@ -439,12 +616,13 @@ class LedgerRepository(private val db: AppDatabase) {
                 failed++
                 return@forEach
             }
+            val ledgerId = ensureLedger(r.ledgerName, SeedData.DEFAULT_LEDGER_EMOJI)
             val catType = if (r.type == RecordType.INCOME) RecordType.INCOME else RecordType.EXPENSE
             val categoryId = ensureCategory(r.categoryName, "🏷️", catType)
             val accountId = ensureAccount(r.accountName, "💳", AccountType.DEBIT, 0L)
 
             val fp = fingerprint(
-                r.occurredAt, r.type, r.amountCents,
+                ledgerId, r.occurredAt, r.type, r.amountCents,
                 categoryId, accountId, r.note, r.merchant
             )
             if (!seen.add(fp)) {
@@ -454,6 +632,7 @@ class LedgerRepository(private val db: AppDatabase) {
 
             pending.add(
                 RecordEntity(
+                    ledgerId = ledgerId,
                     amountCents = r.amountCents,
                     type = r.type,
                     categoryId = categoryId,
@@ -476,7 +655,8 @@ class LedgerRepository(private val db: AppDatabase) {
             duplicates = dup,
             failed = failed,
             accountsAdded = accountsAdded,
-            categoriesAdded = categoriesAdded
+            categoriesAdded = categoriesAdded,
+            ledgersAdded = ledgersAdded
         )
     }
 
@@ -486,8 +666,10 @@ class LedgerRepository(private val db: AppDatabase) {
      * 时间只精确到「秒」：CSV 那一列是给人看的 "13:10:35"，毫秒必然丢，
      * 若按毫秒比，把自己导出的 CSV 再导回来就会多出一笔。同一秒、同金额、
      * 同分类、同账户、同备注的账在个人账本里几乎不可能出现两次，按秒比足够。
+     * 多账本后加上 ledgerId：不同账本里同一天花同样一笔钱不算重复。
      */
     private fun fingerprint(
+        ledgerId: Long,
         occurredAt: Long,
         type: Int,
         amountCents: Long,
@@ -495,7 +677,7 @@ class LedgerRepository(private val db: AppDatabase) {
         accountId: Long,
         note: String,
         merchant: String?
-    ): String = "${occurredAt / 1000}|$type|$amountCents|$categoryId|$accountId|${note.trim()}|${merchant?.trim().orEmpty()}"
+    ): String = "$ledgerId|${occurredAt / 1000}|$type|$amountCents|$categoryId|$accountId|${note.trim()}|${merchant?.trim().orEmpty()}"
 
     /** 本月时间窗，UI 每次进首页重算，跨零点能自动翻页 */
     fun currentMonthRange(now: Long = System.currentTimeMillis()): LongRange {

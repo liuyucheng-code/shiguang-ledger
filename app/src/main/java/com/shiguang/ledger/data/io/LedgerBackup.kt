@@ -22,6 +22,12 @@ data class BackupCategory(
     val type: Int
 )
 
+/** 账本本身（名字 + 图标）。空账本也能跟着备份走 */
+data class BackupLedger(
+    val name: String,
+    val emoji: String = "📒"
+)
+
 data class BackupRecord(
     val occurredAt: Long,
     val type: Int,
@@ -30,12 +36,15 @@ data class BackupRecord(
     val merchant: String? = null,
     val source: Int = 0,
     val categoryName: String = "未分类",
-    val accountName: String = "默认"
+    val accountName: String = "默认",
+    /** 所属账本名；老备份没有这个字段，导入时落到当前账本 */
+    val ledgerName: String = ""
 )
 
 data class LedgerBackup(
     val accounts: List<BackupAccount> = emptyList(),
     val categories: List<BackupCategory> = emptyList(),
+    val ledgers: List<BackupLedger> = emptyList(),
     val records: List<BackupRecord> = emptyList(),
     val exportedAt: Long = 0L
 )
@@ -75,6 +84,16 @@ object LedgerBackupCodec {
         }
         root.put("categories", categories)
 
+        val ledgers = JSONArray()
+        backup.ledgers.forEach { l ->
+            ledgers.put(
+                JSONObject()
+                    .put("name", l.name)
+                    .put("emoji", l.emoji)
+            )
+        }
+        root.put("ledgers", ledgers)
+
         val records = JSONArray()
         backup.records.forEach { r ->
             records.put(
@@ -87,6 +106,7 @@ object LedgerBackupCodec {
                     .put("source", r.source)
                     .put("category", r.categoryName)
                     .put("account", r.accountName)
+                    .put("ledger", r.ledgerName)
             )
         }
         root.put("records", records)
@@ -133,6 +153,13 @@ object LedgerBackupCodec {
             )
         }.filter { it.name.isNotEmpty() }
 
+        val ledgers = root.optJSONArray("ledgers").mapObjects { o ->
+            BackupLedger(
+                name = o.optString("name").trim(),
+                emoji = o.optString("emoji").ifBlank { "📒" }
+            )
+        }.filter { it.name.isNotEmpty() }
+
         val records = root.optJSONArray("records").mapObjects { o ->
             BackupRecord(
                 occurredAt = o.optLong("occurredAt", 0L),
@@ -142,13 +169,15 @@ object LedgerBackupCodec {
                 merchant = o.optString("merchant", "").takeIf { it.isNotBlank() },
                 source = o.optInt("source", 0),
                 categoryName = o.optString("category", "未分类").ifBlank { "未分类" },
-                accountName = o.optString("account", "默认").ifBlank { "默认" }
+                accountName = o.optString("account", "默认").ifBlank { "默认" },
+                ledgerName = o.optString("ledger", "").trim()
             )
         }.filter { it.occurredAt > 0L && it.amountCents > 0L }
 
         return LedgerBackup(
             accounts = accounts,
             categories = categories,
+            ledgers = ledgers,
             records = records,
             exportedAt = root.optLong("exportedAt", 0L)
         )

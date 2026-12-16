@@ -45,7 +45,10 @@ data class DayTotal(
     val total: Long
 )
 
-/** 导出用的一行：分类/账户存名字，导出的文件能直接看懂，也不依赖本机 id */
+/**
+ * 导出用的一行：分类/账户/账本存名字，导出的文件能直接看懂，也不依赖本机 id。
+ * CSV 只用当前账本（ledgerName 用不上），JSON 备份会带上账本名。
+ */
 data class RecordExportRow(
     val occurredAt: Long,
     val type: Int,
@@ -55,7 +58,8 @@ data class RecordExportRow(
     val source: Int,
     val categoryName: String,
     val categoryEmoji: String,
-    val accountName: String
+    val accountName: String,
+    val ledgerName: String
 )
 
 @Dao
@@ -76,6 +80,10 @@ interface RecordDao {
     @Query("DELETE FROM records WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    /** 删除账本时把里面的账单一起清掉（在事务里调） */
+    @Query("DELETE FROM records WHERE ledgerId = :ledgerId")
+    suspend fun deleteByLedger(ledgerId: Long)
+
     @Query("SELECT * FROM records WHERE id = :id")
     suspend fun findById(id: Long): RecordEntity?
 
@@ -93,11 +101,12 @@ interface RecordDao {
         FROM records r
         LEFT JOIN categories c ON c.id = r.categoryId
         LEFT JOIN accounts a ON a.id = r.accountId
+        WHERE r.ledgerId = :ledgerId
         ORDER BY r.occurredAt DESC, r.id DESC
         LIMIT :limit
         """
     )
-    fun observeRecent(limit: Int): Flow<List<RecordItem>>
+    fun observeRecent(ledgerId: Long, limit: Int): Flow<List<RecordItem>>
 
     @Query(
         """
@@ -110,11 +119,11 @@ interface RecordDao {
         FROM records r
         LEFT JOIN categories c ON c.id = r.categoryId
         LEFT JOIN accounts a ON a.id = r.accountId
-        WHERE r.occurredAt >= :from AND r.occurredAt < :to
+        WHERE r.ledgerId = :ledgerId AND r.occurredAt >= :from AND r.occurredAt < :to
         ORDER BY r.occurredAt DESC, r.id DESC
         """
     )
-    fun observeBetween(from: Long, to: Long): Flow<List<RecordItem>>
+    fun observeBetween(ledgerId: Long, from: Long, to: Long): Flow<List<RecordItem>>
 
     @Query(
         """
@@ -122,19 +131,19 @@ interface RecordDao {
                COALESCE(SUM(CASE WHEN type = 1 THEN amountCents ELSE 0 END), 0) AS income,
                COUNT(*) AS count
         FROM records
-        WHERE occurredAt >= :from AND occurredAt < :to
+        WHERE ledgerId = :ledgerId AND occurredAt >= :from AND occurredAt < :to
         """
     )
-    fun observeSummary(from: Long, to: Long): Flow<RangeSummary>
+    fun observeSummary(ledgerId: Long, from: Long, to: Long): Flow<RangeSummary>
 
     @Query(
         """
         SELECT COALESCE(SUM(amountCents), 0)
         FROM records
-        WHERE type = 0 AND occurredAt >= :from AND occurredAt < :to
+        WHERE ledgerId = :ledgerId AND type = 0 AND occurredAt >= :from AND occurredAt < :to
         """
     )
-    fun observeExpenseSum(from: Long, to: Long): Flow<Long>
+    fun observeExpenseSum(ledgerId: Long, from: Long, to: Long): Flow<Long>
 
     @Query(
         """
@@ -143,55 +152,82 @@ interface RecordDao {
                SUM(amountCents) AS total, COUNT(*) AS cnt
         FROM records r
         LEFT JOIN categories c ON c.id = r.categoryId
-        WHERE r.type = 0 AND r.occurredAt >= :from AND r.occurredAt < :to
+        WHERE r.ledgerId = :ledgerId AND r.type = 0
+          AND r.occurredAt >= :from AND r.occurredAt < :to
         GROUP BY categoryId
         ORDER BY total DESC
         """
     )
-    fun observeExpenseByCategory(from: Long, to: Long): Flow<List<CategoryRank>>
+    fun observeExpenseByCategory(ledgerId: Long, from: Long, to: Long): Flow<List<CategoryRank>>
 
     @Query(
         """
         SELECT strftime('%Y-%m-%d', occurredAt / 1000, 'unixepoch', 'localtime') AS day,
                SUM(amountCents) AS total
         FROM records
-        WHERE type = 0 AND occurredAt >= :from AND occurredAt < :to
+        WHERE ledgerId = :ledgerId AND type = 0
+          AND occurredAt >= :from AND occurredAt < :to
         GROUP BY day ORDER BY day
         """
     )
-    fun observeDailyExpense(from: Long, to: Long): Flow<List<DayTotal>>
+    fun observeDailyExpense(ledgerId: Long, from: Long, to: Long): Flow<List<DayTotal>>
 
-    @Query("SELECT COUNT(*) FROM records")
-    fun observeTotalCount(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM records WHERE ledgerId = :ledgerId")
+    fun observeTotalCount(ledgerId: Long): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM records")
     suspend fun count(): Int
 
-    /** 导入去重：把所有已有记录读进内存算指纹（个人账本量级，几千条以内） */
+    @Query("SELECT COUNT(*) FROM records WHERE ledgerId = :ledgerId")
+    suspend fun countInLedger(ledgerId: Long): Int
+
+    /** 导入去重：把所有账本的已有记录读进内存算指纹（个人账本量级，几千条以内） */
     @Query("SELECT * FROM records ORDER BY id")
     suspend fun all(): List<RecordEntity>
 
+    /** CSV 导出：只导当前账本 */
     @Query(
         """
         SELECT r.occurredAt AS occurredAt, r.type AS type, r.amountCents AS amountCents,
                r.note AS note, r.merchant AS merchant, r.source AS source,
                COALESCE(c.name, '未分类') AS categoryName,
                COALESCE(c.emoji, '❓') AS categoryEmoji,
-               COALESCE(a.name, '默认') AS accountName
+               COALESCE(a.name, '默认') AS accountName,
+               COALESCE(l.name, '') AS ledgerName
         FROM records r
         LEFT JOIN categories c ON c.id = r.categoryId
         LEFT JOIN accounts a ON a.id = r.accountId
+        LEFT JOIN ledgers l ON l.id = r.ledgerId
+        WHERE r.ledgerId = :ledgerId
         ORDER BY r.occurredAt ASC, r.id ASC
         """
     )
-    suspend fun allForExport(): List<RecordExportRow>
+    suspend fun allForExport(ledgerId: Long): List<RecordExportRow>
 
-    /** 连续记账天数用：取所有有记录的日期，倒序 */
+    /** JSON 完整备份：所有账本的账单，带上账本名 */
+    @Query(
+        """
+        SELECT r.occurredAt AS occurredAt, r.type AS type, r.amountCents AS amountCents,
+               r.note AS note, r.merchant AS merchant, r.source AS source,
+               COALESCE(c.name, '未分类') AS categoryName,
+               COALESCE(c.emoji, '❓') AS categoryEmoji,
+               COALESCE(a.name, '默认') AS accountName,
+               COALESCE(l.name, '') AS ledgerName
+        FROM records r
+        LEFT JOIN categories c ON c.id = r.categoryId
+        LEFT JOIN accounts a ON a.id = r.accountId
+        LEFT JOIN ledgers l ON l.id = r.ledgerId
+        ORDER BY r.occurredAt ASC, r.id ASC
+        """
+    )
+    suspend fun allForExportAll(): List<RecordExportRow>
+
+    /** 连续记账天数用：取当前账本里有记录的日期，倒序 */
     @Query(
         """
         SELECT DISTINCT strftime('%Y-%m-%d', occurredAt / 1000, 'unixepoch', 'localtime') AS day
-        FROM records ORDER BY day DESC
+        FROM records WHERE ledgerId = :ledgerId ORDER BY day DESC
         """
     )
-    fun observeDistinctDays(): Flow<List<String>>
+    fun observeDistinctDays(ledgerId: Long): Flow<List<String>>
 }

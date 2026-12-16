@@ -20,6 +20,7 @@ data class HomeUiState(
     val monthCount: Int = 0,
     val todayCount: Int = 0,
     val recent: List<RecordItem> = emptyList(),
+    val ledgerName: String = "",
     val loaded: Boolean = false
 ) {
     val monthBalance: Long get() = monthIncome - monthExpense
@@ -40,8 +41,9 @@ class HomeViewModel(private val repo: LedgerRepository) : ViewModel() {
     val state: StateFlow<HomeUiState> = combine(
         repo.observeSummary(monthFrom, monthTo),
         repo.observeExpenseSum(dayFrom, dayTo),
-        repo.observeRecent(40)
-    ) { summary, today, recent ->
+        repo.observeRecent(40),
+        repo.observeCurrentLedger()
+    ) { summary, today, recent, ledger ->
         val todayItems = recent.count { it.occurredAt >= dayFrom && it.occurredAt < dayTo }
         HomeUiState(
             monthExpense = summary.expense,
@@ -50,6 +52,7 @@ class HomeViewModel(private val repo: LedgerRepository) : ViewModel() {
             monthCount = summary.count,
             todayCount = todayItems,
             recent = recent,
+            ledgerName = ledger?.name.orEmpty(),
             loaded = true
         )
     }.stateIn(

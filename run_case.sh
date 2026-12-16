@@ -10,7 +10,7 @@ TX=${3:-1072}
 TY=${4:-1008}
 
 cd "$ROOT" || exit 1
-$ADB install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null 2>&1
+$ADB install -r app/build/outputs/apk/debug/shiguang-v*-debug.apk >/dev/null 2>&1
 # 顺序很重要：必须先让 app 跑起来，再写无障碍设置。
 # 被 force-stop 过的包处于 stopped 状态，系统不会给它绑定无障碍。
 $ADB shell 'settings put secure enabled_accessibility_services null'

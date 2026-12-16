@@ -32,10 +32,11 @@ class DataTransferViewModel(private val repo: LedgerRepository) : ViewModel() {
 
     /** 给用户看的结果文案 */
     fun reportText(report: ImportReport): String {
-        val parts = ArrayList<String>(4)
+        val parts = ArrayList<String>(5)
         if (report.recordsAdded > 0) parts.add("新增 ${report.recordsAdded} 笔")
         if (report.duplicates > 0) parts.add("跳过 ${report.duplicates} 笔重复")
         if (report.failed > 0) parts.add("${report.failed} 行没读懂")
+        if (report.ledgersAdded > 0) parts.add("新建 ${report.ledgersAdded} 个账本")
         if (report.categoriesAdded > 0) parts.add("新建 ${report.categoriesAdded} 个分类")
         if (report.accountsAdded > 0) parts.add("新建 ${report.accountsAdded} 个账户")
         if (parts.isEmpty()) return "文件里没有可用的账单"

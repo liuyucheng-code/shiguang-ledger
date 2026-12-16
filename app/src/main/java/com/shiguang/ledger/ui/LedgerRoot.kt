@@ -47,6 +47,7 @@ import com.shiguang.ledger.ui.page.home.HomeScreen
 import com.shiguang.ledger.ui.page.mine.AccountManagerScreen
 import com.shiguang.ledger.ui.page.mine.CategoryManagerScreen
 import com.shiguang.ledger.ui.page.mine.DataTransferScreen
+import com.shiguang.ledger.ui.page.mine.LedgerManagerScreen
 import com.shiguang.ledger.ui.page.mine.MineScreen
 import com.shiguang.ledger.ui.page.record.RecordScreen
 import com.shiguang.ledger.ui.page.stats.StatsScreen
@@ -63,10 +64,11 @@ object Route {
     const val CALENDAR = "calendar"
     const val MINE = "mine"
 
-    /** 我的页的三个二级页 */
+    /** 我的页的二级页 */
     const val ACCOUNTS = "accounts"
     const val CATEGORIES = "categories"
     const val DATA = "data"
+    const val LEDGERS = "ledgers"
 
     fun record(recordId: Long = 0L) = "record?recordId=$recordId"
 }
@@ -142,7 +144,14 @@ fun LedgerRoot() {
                     onToast = { toast(it) },
                     onOpenAccounts = { nav.navigate(Route.ACCOUNTS) },
                     onOpenCategories = { nav.navigate(Route.CATEGORIES) },
-                    onOpenData = { nav.navigate(Route.DATA) }
+                    onOpenData = { nav.navigate(Route.DATA) },
+                    onOpenLedgers = { nav.navigate(Route.LEDGERS) }
+                )
+            }
+            composable(Route.LEDGERS) {
+                LedgerManagerScreen(
+                    onBack = { nav.popBackStack() },
+                    onToast = { toast(it) }
                 )
             }
             composable(Route.ACCOUNTS) {

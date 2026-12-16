@@ -76,7 +76,8 @@ fun MineScreen(
     onToast: (String) -> Unit,
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
-    onOpenData: () -> Unit
+    onOpenData: () -> Unit,
+    onOpenLedgers: () -> Unit
 ) {
     val vm = ledgerViewModel { MineViewModel(it) }
     val state by vm.state.collectAsState()
@@ -165,7 +166,7 @@ fun MineScreen(
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                profile.ledgerName,
+                                state.ledgerName.ifBlank { profile.ledgerName },
                                 style = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Ink),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -291,8 +292,8 @@ fun MineScreen(
                     onToast("自动记账在 M2 上线")
                 }
                 DashedLine()
-                MenuRow("📚", BlueBg, "多账本", "${profile.ledgerName} ›") {
-                    onToast("多账本在 M3 做")
+                MenuRow("📚", BlueBg, "多账本", "${state.ledgerName.ifBlank { profile.ledgerName }} ›") {
+                    onOpenLedgers()
                 }
             }
         }
@@ -364,14 +365,18 @@ fun MineScreen(
 
     if (editingProfile) {
         LedgerProfileDialog(
-            profile = profile,
+            profile = profile.copy(ledgerName = state.ledgerName.ifBlank { profile.ledgerName }),
             onDismiss = { editingProfile = false },
             onSave = { name, avatar ->
                 scope.launch {
-                    ProfilePrefs.setLedgerName(ctx, name)
-                    ProfilePrefs.setAvatar(ctx, avatar)
+                    val err = vm.renameCurrentLedger(name)
+                    if (err != null) {
+                        onToast(err)
+                    } else {
+                        ProfilePrefs.setAvatar(ctx, avatar)
+                        editingProfile = false
+                    }
                 }
-                editingProfile = false
             }
         )
     }

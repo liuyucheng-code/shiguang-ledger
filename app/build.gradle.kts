@@ -13,8 +13,8 @@ android {
         applicationId = "com.shiguang.ledger"
         minSdk = 26
         targetSdk = 34
-        versionCode = 12
-        versionName = "1.9.2"
+        versionCode = 13
+        versionName = "1.10.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -29,6 +29,19 @@ android {
     }
 
     buildTypes {
+        debug {
+            // 和 release 用同一把 key，不然覆盖安装会报「签名不一致」
+            signingConfig = signingConfigs.getByName("personal")
+            // OCR 的 native 库一个 ABI 就 6~11MB：debug 默认只打手机用的 arm64，体积 60MB -> 31MB
+            // 要在 x86_64 模拟器上跑，加 -PwithEmulator=true
+            ndk {
+                abiFilters += if (project.hasProperty("withEmulator")) {
+                    listOf("arm64-v8a", "x86_64")
+                } else {
+                    listOf("arm64-v8a")
+                }
+            }
+        }
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName("personal")
@@ -56,6 +69,16 @@ android {
 
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}")
+    }
+
+    // 产物按版本号命名：shiguang-v1.10.0-debug.apk / shiguang-v1.10.0-release.apk
+    applicationVariants.all {
+        val vName = versionName
+        val typeName = buildType.name
+        outputs.all {
+            val output = this as com.android.build.gradle.internal.api.BaseVariantOutputImpl
+            output.outputFileName = "shiguang-v$vName-$typeName.apk"
+        }
     }
 }
 

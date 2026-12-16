@@ -68,8 +68,6 @@ fun HomeScreen(
 ) {
     val vm = ledgerViewModel { HomeViewModel(it) }
     val state by vm.state.collectAsState()
-    val profile by com.shiguang.ledger.data.prefs.ProfilePrefs.flow(androidx.compose.ui.platform.LocalContext.current)
-        .collectAsState(initial = com.shiguang.ledger.data.prefs.ProfilePrefs.Profile())
 
     val monthLabel = ATime.formatMonth(System.currentTimeMillis())
     val monthNum = LocalDate.now().monthValue
@@ -78,7 +76,7 @@ fun HomeScreen(
         modifier = Modifier.fillMaxSize().paperBackdrop(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 74.dp)
     ) {
-        item { HomeHeader(profile.ledgerName) }
+        item { HomeHeader(state.ledgerName.ifBlank { "拾光账本" }) }
         item { Spacer(Modifier.height(6.dp)) }
 
         item {

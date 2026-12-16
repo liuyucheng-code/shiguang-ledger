@@ -15,6 +15,7 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "records",
     indices = [
+        Index("ledgerId"),
         Index("occurredAt"),
         Index("categoryId"),
         Index("accountId"),
@@ -25,6 +26,10 @@ import androidx.room.PrimaryKey
 data class RecordEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
+
+    /** 所属账本。老库升级上来的账单全部归到 id = 1 的默认账本 */
+    @ColumnInfo(name = "ledgerId", defaultValue = "1")
+    val ledgerId: Long = 1L,
 
     /** 金额，单位：分 */
     @ColumnInfo(name = "amountCents")
