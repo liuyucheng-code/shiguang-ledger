@@ -17,11 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -29,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.shiguang.ledger.data.ATime
 import com.shiguang.ledger.data.Money
 import com.shiguang.ledger.data.dao.RecordItem
+import com.shiguang.ledger.data.prefs.SettingsPrefs
 import com.shiguang.ledger.ui.component.CoralButton
 import com.shiguang.ledger.ui.component.EmptyHint
 import com.shiguang.ledger.ui.component.LedgerRow
@@ -46,6 +53,7 @@ import com.shiguang.ledger.ui.component.TapeStyle
 import com.shiguang.ledger.ui.component.WashiTape
 import com.shiguang.ledger.ui.component.dogEar
 import com.shiguang.ledger.ui.component.paperBackdrop
+import com.shiguang.ledger.ui.component.tapable
 import com.shiguang.ledger.ui.ledgerViewModel
 import com.shiguang.ledger.ui.theme.ButterBg
 import com.shiguang.ledger.ui.theme.CoralDeep
@@ -58,6 +66,7 @@ import com.shiguang.ledger.ui.theme.pastelFor
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.style.TextOverflow
 
 @Composable
@@ -68,6 +77,23 @@ fun HomeScreen(
 ) {
     val vm = ledgerViewModel { HomeViewModel(it) }
     val state by vm.state.collectAsState()
+    val ctx = LocalContext.current
+    val settings by SettingsPrefs.flow(ctx).collectAsState(initial = SettingsPrefs.Settings())
+
+    // 隐藏金额：点一下临时显示 5 秒，再点重新计时
+    var peek by remember { mutableStateOf(false) }
+    var peekTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(peekTick) {
+        if (peek) {
+            delay(5_000)
+            peek = false
+        }
+    }
+    val masked = settings.hideAmount && !peek
+    val reveal = {
+        peek = true
+        peekTick++
+    }
 
     val monthLabel = ATime.formatMonth(System.currentTimeMillis())
     val monthNum = LocalDate.now().monthValue
@@ -98,7 +124,9 @@ fun HomeScreen(
         item {
             HeroAmount(
                 expense = state.monthExpense,
-                caption = "本月支出"
+                caption = "本月支出",
+                masked = masked,
+                onReveal = { reveal() }
             )
         }
 
@@ -109,26 +137,26 @@ fun HomeScreen(
                 MiniStatCard(
                     emoji = "💰",
                     label = "本月收入",
-                    value = Money.format(state.monthIncome),
+                    value = if (masked) "****" else Money.format(state.monthIncome),
                     emojiBg = MintBg,
                     valueColor = Mint,
-                    modifier = Modifier.weight(1f).rotate(-1.1f)
+                    modifier = Modifier.weight(1f).rotate(-1.1f).tapable(enabled = masked) { reveal() }
                 )
                 MiniStatCard(
                     emoji = "📊",
                     label = "本月结余",
-                    value = Money.format(state.monthBalance),
+                    value = if (masked) "****" else Money.format(state.monthBalance),
                     emojiBg = PinkBg,
                     valueColor = if (state.monthBalance >= 0) Mint else CoralDeep,
-                    modifier = Modifier.weight(1f).rotate(0.7f)
+                    modifier = Modifier.weight(1f).rotate(0.7f).tapable(enabled = masked) { reveal() }
                 )
                 MiniStatCard(
                     emoji = "🍰",
                     label = "日均支出",
-                    value = Money.format(state.dailyAvg),
+                    value = if (masked) "****" else Money.format(state.dailyAvg),
                     emojiBg = ButterBg,
                     valueColor = Ink,
-                    modifier = Modifier.weight(1f).rotate(1.3f)
+                    modifier = Modifier.weight(1f).rotate(1.3f).tapable(enabled = masked) { reveal() }
                 )
             }
         }
@@ -177,6 +205,8 @@ fun HomeScreen(
                             RecordLine(
                                 record = record,
                                 showDivider = index != shown.lastIndex,
+                                masked = masked,
+                                onReveal = { reveal() },
                                 onClick = { onOpenRecord(record.id) }
                             )
                         }
@@ -273,7 +303,12 @@ private fun HomeHeader(ledgerName: String) {
 
 /** 大金额：整数部分大号加粗，小数部分小一号，跟原型 .hero-num 一致 */
 @Composable
-private fun HeroAmount(expense: Long, caption: String) {
+private fun HeroAmount(
+    expense: Long,
+    caption: String,
+    masked: Boolean = false,
+    onReveal: (() -> Unit)? = null
+) {
     val text = Money.format(expense)
     val intPart = text.substringBefore('.')
     val decPart = "." + text.substringAfter('.')
@@ -282,19 +317,30 @@ private fun HeroAmount(expense: Long, caption: String) {
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        MarkerHighlight() {
-            Row {
-                Text(intPart, style = LType.Hero, maxLines = 1)
+        MarkerHighlight {
+            if (masked) {
                 Text(
-                    decPart,
-                    style = LType.Hero.copy(
-                        fontSize = 21.sp,
-                        letterSpacing = (-1).sp,
-                        color = com.shiguang.ledger.ui.theme.PinkSoft
-                    ),
+                    "****",
+                    style = LType.Hero,
                     maxLines = 1,
-                    modifier = Modifier.alignByBaseline()
+                    modifier = Modifier
+                        .tapable { onReveal?.invoke() }
+                        .padding(horizontal = 10.dp)
                 )
+            } else {
+                Row {
+                    Text(intPart, style = LType.Hero, maxLines = 1)
+                    Text(
+                        decPart,
+                        style = LType.Hero.copy(
+                            fontSize = 21.sp,
+                            letterSpacing = (-1).sp,
+                            color = com.shiguang.ledger.ui.theme.PinkSoft
+                        ),
+                        maxLines = 1,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -304,23 +350,39 @@ private fun HeroAmount(expense: Long, caption: String) {
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center
         )
+        if (masked) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "点金额临时显示 5 秒",
+                style = LType.Tiny.copy(fontSize = 8.5.sp, color = com.shiguang.ledger.ui.theme.Ink3),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 
 @Composable
-private fun RecordLine(record: RecordItem, showDivider: Boolean, onClick: () -> Unit) {
+private fun RecordLine(
+    record: RecordItem,
+    showDivider: Boolean,
+    masked: Boolean = false,
+    onReveal: () -> Unit = {},
+    onClick: () -> Unit
+) {
     val isExpense = record.type != 1
     LedgerRow(
         emoji = record.categoryEmoji,
         emojiBg = pastelFor(record.categoryId),
         title = recordTitle(record),
         meta = recordMetaWithDay(record),
-        amount = Money.formatSigned(record.amountCents, isExpense),
+        amount = if (masked) "****" else Money.formatSigned(record.amountCents, isExpense),
         amountColor = if (isExpense) CoralDeep else Mint,
         showChevron = true,
         showDivider = showDivider,
         badge = if (record.source == 1) "自动" else null,
-        onClick = onClick
+        onClick = onClick,
+        onAmountClick = if (masked) onReveal else null
     )
 }
 

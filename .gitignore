@@ -28,6 +28,7 @@ signing.properties
 
 # ---- 模拟器实机截图（几百张，只有本地验收用）----
 /_shots/
+/_mockups/
 M1实机截图.png
 
 # ---- WorkBuddy 工作区数据与任务文件（二进制，非源码）----

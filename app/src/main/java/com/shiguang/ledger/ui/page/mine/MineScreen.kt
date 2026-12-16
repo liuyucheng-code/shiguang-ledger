@@ -77,7 +77,8 @@ fun MineScreen(
     onOpenAccounts: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenData: () -> Unit,
-    onOpenLedgers: () -> Unit
+    onOpenLedgers: () -> Unit,
+    onOpenSettings: () -> Unit
 ) {
     val vm = ledgerViewModel { MineViewModel(it) }
     val state by vm.state.collectAsState()
@@ -104,7 +105,7 @@ fun MineScreen(
                     action = "设置 ⚙",
                     actionTint = Ink3,
                     actionBg = Color.Transparent,
-                    onAction = { onToast("设置页在 M4 做") }
+                    onAction = { onOpenSettings() }
                 )
             }
         }
@@ -181,7 +182,7 @@ fun MineScreen(
                         Spacer(Modifier.height(3.dp))
                         Text(
                             "已记录 ${state.totalDays} 天 · ${state.totalRecords} 笔",
-                            style = TextStyle(fontSize = 9.5.sp, color = Color(0xFFB88C82))
+                            style = TextStyle(fontSize = 11.sp, color = Color(0xFFB88C82))
                         )
                     }
                     Column(
@@ -252,7 +253,7 @@ fun MineScreen(
                         Spacer(Modifier.height(2.dp))
                         Text(
                             if (quick.enabled) "小球已就绪 · 付款后点一下" else "付款后点悬浮球，自动认出金额、商户和支付方式",
-                            style = TextStyle(fontSize = 9.sp, color = if (quick.enabled) Mint else Ink3)
+                            style = TextStyle(fontSize = 10.5.sp, color = if (quick.enabled) Mint else Ink3)
                         )
                     }
                     // 开关只做状态展示，点击整行进设置页
@@ -308,29 +309,10 @@ fun MineScreen(
                 MenuRow("🔒", PaperDeep, "应用锁", "未开启 ›") { onToast("应用锁在 M4 做") }
                 DashedLine()
                 MenuRow("📤", PaperDeep, "数据导入导出", "CSV / JSON ›") { onOpenData() }
-                DashedLine()
-                MenuRow("💬", PaperDeep, "意见反馈", "›") { onToast("反馈入口还没接") }
             }
         }
 
         item { Spacer(Modifier.height(9.dp)) }
-
-        // ---- 隐私说明 ----
-        item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFF0F7F3))
-                    .border(1.3.dp, Color(0xFFCBE3D6), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 11.dp, vertical = 9.dp)
-            ) {
-                Text(
-                    "🔐 记账数据只存在这台手机。一键记账默认用 AI 识别：你点球的那一刻，页面文字（以及你允许时的截图）会发给模型，用来判断商户、备注、支付方式和分类；关掉 AI 就一直本地识别，不联网。",
-                    style = TextStyle(fontSize = 9.5.sp, lineHeight = 16.sp, color = Color(0xFF6B907E))
-                )
-            }
-        }
 
         item {
             Spacer(Modifier.height(18.dp))
@@ -410,7 +392,7 @@ private fun MenuRow(
         Text(
             right,
             style = TextStyle(
-                fontSize = 9.5.sp,
+                fontSize = 11.sp,
                 color = if (right.contains("已开启")) Mint else Ink3
             )
         )

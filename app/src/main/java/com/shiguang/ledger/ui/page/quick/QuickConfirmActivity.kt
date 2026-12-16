@@ -129,6 +129,7 @@ class QuickConfirmActivity : ComponentActivity() {
         val fail = intent.getStringExtra(EXTRA_FAIL)
 
         setContent {
+            com.shiguang.ledger.ui.theme.AppFontScale {
             ConfirmScreen(
                 repo = repo,
                 initAmount = amount,
@@ -145,6 +146,7 @@ class QuickConfirmActivity : ComponentActivity() {
                 fail = fail,
                 onClose = { finish() }
             )
+            }
         }
     }
 }

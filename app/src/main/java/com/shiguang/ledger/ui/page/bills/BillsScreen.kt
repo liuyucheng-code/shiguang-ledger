@@ -21,8 +21,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -31,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.shiguang.ledger.data.ATime
 import com.shiguang.ledger.data.Money
 import com.shiguang.ledger.data.dao.RecordItem
+import com.shiguang.ledger.data.prefs.SettingsPrefs
 import com.shiguang.ledger.ui.component.CoffeeRing
 import com.shiguang.ledger.ui.component.EmptyHint
 import com.shiguang.ledger.ui.component.LedgerRow
@@ -64,11 +68,29 @@ import com.shiguang.ledger.ui.theme.Line
 import com.shiguang.ledger.ui.theme.Mint
 import com.shiguang.ledger.ui.theme.pastelFor
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 
 @Composable
 fun BillsScreen(onBack: () -> Unit, onOpenRecord: (Long) -> Unit) {
     val vm = ledgerViewModel { BillsViewModel(it) }
     val state by vm.state.collectAsState()
+    val ctx = LocalContext.current
+    val settings by SettingsPrefs.flow(ctx).collectAsState(initial = SettingsPrefs.Settings())
+
+    // 隐藏金额：点一下临时显示 5 秒，再点重新计时
+    var peek by remember { mutableStateOf(false) }
+    var peekTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(peekTick) {
+        if (peek) {
+            delay(5_000)
+            peek = false
+        }
+    }
+    val masked = settings.hideAmount && !peek
+    val reveal = {
+        peek = true
+        peekTick++
+    }
 
     // 选中的分类筛选项，null = 全部
     var filterCategoryId by remember { mutableStateOf<Long?>(null) }
@@ -113,10 +135,11 @@ fun BillsScreen(onBack: () -> Unit, onOpenRecord: (Long) -> Unit) {
 
         item {
             StatStrip(
+                modifier = Modifier.tapable(enabled = masked) { reveal() },
                 items = listOf(
-                    StripItem("收入", "+" + Money.format(state.income), Mint),
-                    StripItem("支出", Money.format(state.expense), CoralDeep),
-                    StripItem("结余", (if (state.balance >= 0) "+" else "") + Money.format(state.balance), Ink)
+                    StripItem("收入", if (masked) "****" else "+" + Money.format(state.income), Mint),
+                    StripItem("支出", if (masked) "****" else Money.format(state.expense), CoralDeep),
+                    StripItem("结余", if (masked) "****" else (if (state.balance >= 0) "+" else "") + Money.format(state.balance), Ink)
                 )
             )
         }
@@ -161,6 +184,8 @@ fun BillsScreen(onBack: () -> Unit, onOpenRecord: (Long) -> Unit) {
                     date = date,
                     items = items,
                     tape = dayIndex == 0,
+                    masked = masked,
+                    onReveal = { reveal() },
                     onOpenRecord = onOpenRecord
                 )
             }
@@ -233,7 +258,7 @@ private fun BillsHeader(
 }
 
 @Composable
-private fun DayHeader(date: LocalDate, items: List<RecordItem>) {
+private fun DayHeader(date: LocalDate, items: List<RecordItem>, masked: Boolean, onReveal: () -> Unit) {
     val total = items.filter { it.type == 0 }.sumOf { it.amountCents }
     val today = LocalDate.now()
     val label = "${date.monthValue}月${date.dayOfMonth}日"
@@ -254,14 +279,15 @@ private fun DayHeader(date: LocalDate, items: List<RecordItem>) {
             modifier = Modifier.padding(bottom = 2.dp)
         )
         Spacer(Modifier.width(6.dp))
-        Text(label, style = LType.Title.copy(fontSize = 11.5.sp, fontWeight = FontWeight.Bold))
+        Text(label, style = LType.Title.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold))
         Spacer(Modifier.width(5.dp))
-        Text(relative, style = LType.Tiny.copy(fontSize = 9.sp))
+        Text(relative, style = LType.Tiny.copy(fontSize = 10.5.sp))
         Spacer(Modifier.weight(1f))
         if (total > 0) {
             Text(
-                "支出 " + Money.format(total),
-                style = LType.Tiny.copy(fontSize = 9.5.sp, color = Ink2)
+                if (masked) "支出 ****" else "支出 " + Money.format(total),
+                style = LType.Tiny.copy(fontSize = 11.sp, color = Ink2),
+                modifier = if (masked) Modifier.tapable { onReveal() }.padding(horizontal = 2.dp, vertical = 4.dp) else Modifier
             )
         }
     }
@@ -273,10 +299,12 @@ private fun DayBlock(
     date: LocalDate,
     items: List<RecordItem>,
     tape: Boolean,
+    masked: Boolean,
+    onReveal: () -> Unit,
     onOpenRecord: (Long) -> Unit
 ) {
     Column(Modifier.fillMaxWidth()) {
-        DayHeader(date, items)
+        DayHeader(date, items, masked, onReveal)
         Spacer(Modifier.height(4.dp))
         Box(Modifier.fillMaxWidth()) {
             PaperCard(
@@ -288,6 +316,8 @@ private fun DayBlock(
                     BillRow(
                         record = record,
                         showDivider = index != items.lastIndex,
+                        masked = masked,
+                        onReveal = onReveal,
                         onClick = { onOpenRecord(record.id) }
                     )
                 }
@@ -350,7 +380,13 @@ private fun IndexTab(text: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun BillRow(record: RecordItem, showDivider: Boolean, onClick: () -> Unit) {
+private fun BillRow(
+    record: RecordItem,
+    showDivider: Boolean,
+    masked: Boolean = false,
+    onReveal: () -> Unit = {},
+    onClick: () -> Unit
+) {
     val isExpense = record.type != 1
     LedgerRow(
         emoji = record.categoryEmoji,
@@ -358,9 +394,10 @@ private fun BillRow(record: RecordItem, showDivider: Boolean, onClick: () -> Uni
         // 标题是商户，副行按「备注 · 支付方式 · 时间」排
         title = recordTitle(record),
         meta = recordMeta(record),
-        amount = Money.formatSigned(record.amountCents, isExpense),
+        amount = if (masked) "****" else Money.formatSigned(record.amountCents, isExpense),
         amountColor = if (isExpense) CoralDeep else Mint,
         showDivider = showDivider,
-        onClick = onClick
+        onClick = onClick,
+        onAmountClick = if (masked) onReveal else null
     )
 }

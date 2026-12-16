@@ -4,8 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shiguang.ledger.data.ATime
 import com.shiguang.ledger.data.dao.RecordItem
+import com.shiguang.ledger.data.prefs.SettingsPrefs
 import com.shiguang.ledger.data.repo.LedgerRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,6 +33,8 @@ data class CalendarUiState(
     val selectedDay: Int = 0,
     val selectedLabel: String = "",
     val selectedRecords: List<RecordItem> = emptyList(),
+    /** 1 = 周一，7 = 周日 */
+    val weekStart: Int = SettingsPrefs.WEEK_SUNDAY,
     val loaded: Boolean = false
 ) {
     val selectedExpense: Long
@@ -38,7 +42,10 @@ data class CalendarUiState(
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
+class CalendarViewModel(
+    private val repo: LedgerRepository,
+    private val weekStartFlow: Flow<Int>
+) : ViewModel() {
 
     /**
      * 「今天」必须是活的：ViewModel 会跨 Tab 切换、跨后台存活，
@@ -50,7 +57,8 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
 
     private val selected = MutableStateFlow(todayFlow.value)
 
-    private val monthFlow = todayFlow.flatMapLatest { today ->
+    private val monthFlow = combine(todayFlow, weekStartFlow) { today, ws -> today to ws }
+        .flatMapLatest { (today, weekStart) ->
         val from = ATime.startOfMonth(ATime.startOfDay(today))
         val to = ATime.endOfMonthExclusive(ATime.startOfDay(today))
         val firstDate = today.withDayOfMonth(1)
@@ -61,7 +69,8 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
             val map = daily.associate {
                 (it.day.takeLast(2).toIntOrNull() ?: 0) to it.total
             }
-            val offset = firstDate.dayOfWeek.value % 7          // 周日 = 0
+            // 表头第一列是周起始日：周一时周一 = 0，周日时周日 = 0
+            val offset = (firstDate.dayOfWeek.value - weekStart + 7) % 7
             val days = firstDate.lengthOfMonth()
             val prevMonthLength = firstDate.minusDays(1).lengthOfMonth()
             MonthPart(
@@ -71,6 +80,7 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
                 recordDays = daily.count { it.total > 0 },
                 offset = offset,
                 days = days,
+                weekStart = weekStart,
                 prevTail = (prevMonthLength - offset + 1..prevMonthLength).toList(),
                 nextHead = (1..((7 - (offset + days) % 7) % 7)).toList()
             )
@@ -108,6 +118,7 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
                 }
             },
             selectedRecords = records,
+            weekStart = m.weekStart,
             loaded = true
         )
     }.stateIn(
@@ -118,7 +129,7 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
             val firstDate = today.withDayOfMonth(1)
             CalendarUiState(
                 monthLabel = ATime.formatMonth(ATime.startOfDay(today)),
-                firstOffset = firstDate.dayOfWeek.value % 7,
+                firstOffset = (firstDate.dayOfWeek.value - SettingsPrefs.WEEK_SUNDAY + 7) % 7,
                 daysInMonth = firstDate.lengthOfMonth(),
                 todayDayOfMonth = today.dayOfMonth,
                 selectedDay = today.dayOfMonth
@@ -151,6 +162,7 @@ class CalendarViewModel(private val repo: LedgerRepository) : ViewModel() {
         val recordDays: Int,
         val offset: Int,
         val days: Int,
+        val weekStart: Int,
         val prevTail: List<Int>,
         val nextHead: List<Int>
     )

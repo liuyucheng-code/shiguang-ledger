@@ -101,6 +101,7 @@ class QuickSettingsActivity : ComponentActivity() {
         refreshPerms()
 
         setContent {
+            com.shiguang.ledger.ui.theme.AppFontScale {
             val scope = rememberCoroutineScope()
             val cfg by QuickPrefs.flow(this).collectAsState(initial = QuickPrefs.Ball())
             val ai by QuickPrefs.aiFlow(this).collectAsState(initial = QuickPrefs.Ai())
@@ -189,6 +190,7 @@ class QuickSettingsActivity : ComponentActivity() {
                     }
                 }
             )
+            }
         }
     }
 

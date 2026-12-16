@@ -91,8 +91,8 @@ object LType {
 
     /** 列表副标题、时间、账户 */
     val Meta = TextStyle(
-        fontSize = 10.sp,
-        lineHeight = 13.sp,
+        fontSize = 11.5.sp,
+        lineHeight = 15.sp,
         color = Ink3
     )
 

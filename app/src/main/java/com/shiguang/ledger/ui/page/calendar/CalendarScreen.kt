@@ -60,7 +60,8 @@ import com.shiguang.ledger.ui.theme.pastelFor
 
 @Composable
 fun CalendarScreen() {
-    val vm = ledgerViewModel { CalendarViewModel(it) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val vm = ledgerViewModel { CalendarViewModel(it, com.shiguang.ledger.data.prefs.SettingsPrefs.weekStartFlow(ctx)) }
     val state by vm.state.collectAsState()
 
     // ViewModel 可能跨天存活：回到前台时刷新「今天」，停留页面时每 30 秒再对一次表
@@ -87,10 +88,15 @@ fun CalendarScreen() {
 
         item { Spacer(Modifier.height(4.dp)) }
 
-        // 表头：周日在前，跟原型一致
+        // 表头跟着「周起始日」走：周一在前或周日在前的两种排法
         item {
+            val weekLabels = if (state.weekStart == com.shiguang.ledger.data.prefs.SettingsPrefs.WEEK_MONDAY) {
+                listOf("一", "二", "三", "四", "五", "六", "日")
+            } else {
+                listOf("日", "一", "二", "三", "四", "五", "六")
+            }
             Row(Modifier.fillMaxWidth()) {
-                listOf("日", "一", "二", "三", "四", "五", "六").forEach {
+                weekLabels.forEach {
                     Text(
                         it,
                         style = LType.Tiny.copy(fontSize = 8.5.sp),
@@ -124,12 +130,12 @@ fun CalendarScreen() {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(
                         state.selectedLabel,
-                        style = LType.Title.copy(fontSize = 11.5.sp)
+                        style = LType.Title.copy(fontSize = 12.5.sp)
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
                         if (state.selectedExpense > 0) "支出 ${Money.format(state.selectedExpense)}" else "无支出",
-                        style = LType.Tiny.copy(fontSize = 9.sp, color = Ink3)
+                        style = LType.Tiny.copy(fontSize = 11.sp, color = Ink3)
                     )
                 }
                 Spacer(Modifier.height(4.dp))
@@ -151,7 +157,7 @@ fun CalendarScreen() {
             Spacer(Modifier.height(7.dp))
             Text(
                 "有 · 的日期当天有记账",
-                style = LType.Tiny.copy(fontSize = 9.sp, color = Ink3),
+                style = LType.Tiny.copy(fontSize = 10.5.sp, color = Ink3),
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
             )

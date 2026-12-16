@@ -50,6 +50,7 @@ import com.shiguang.ledger.ui.page.mine.DataTransferScreen
 import com.shiguang.ledger.ui.page.mine.LedgerManagerScreen
 import com.shiguang.ledger.ui.page.mine.MineScreen
 import com.shiguang.ledger.ui.page.record.RecordScreen
+import com.shiguang.ledger.ui.page.settings.SettingsScreen
 import com.shiguang.ledger.ui.page.stats.StatsScreen
 import com.shiguang.ledger.ui.theme.CardPaper
 import com.shiguang.ledger.ui.theme.CoralDeep
@@ -69,6 +70,9 @@ object Route {
     const val CATEGORIES = "categories"
     const val DATA = "data"
     const val LEDGERS = "ledgers"
+
+    /** 设置页 */
+    const val SETTINGS = "settings"
 
     fun record(recordId: Long = 0L) = "record?recordId=$recordId"
 }
@@ -145,7 +149,14 @@ fun LedgerRoot() {
                     onOpenAccounts = { nav.navigate(Route.ACCOUNTS) },
                     onOpenCategories = { nav.navigate(Route.CATEGORIES) },
                     onOpenData = { nav.navigate(Route.DATA) },
-                    onOpenLedgers = { nav.navigate(Route.LEDGERS) }
+                    onOpenLedgers = { nav.navigate(Route.LEDGERS) },
+                    onOpenSettings = { nav.navigate(Route.SETTINGS) }
+                )
+            }
+            composable(Route.SETTINGS) {
+                SettingsScreen(
+                    onBack = { nav.popBackStack() },
+                    onToast = { toast(it) }
                 )
             }
             composable(Route.LEDGERS) {

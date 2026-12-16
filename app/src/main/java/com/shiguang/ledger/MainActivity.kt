@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import com.shiguang.ledger.data.prefs.QuickPrefs
 import com.shiguang.ledger.service.QuickBallService
 import com.shiguang.ledger.ui.LedgerRoot
+import com.shiguang.ledger.ui.theme.AppFontScale
 import com.shiguang.ledger.ui.theme.LedgerTheme
 import com.shiguang.ledger.ui.theme.Paper
 import kotlinx.coroutines.flow.first
@@ -34,14 +35,16 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            LedgerTheme {
-                Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
-                    androidx.compose.foundation.layout.Box(
-                        Modifier
-                            .fillMaxSize()
-                            .windowInsetsPadding(WindowInsets.systemBars)
-                    ) {
-                        LedgerRoot()
+            AppFontScale {
+                LedgerTheme {
+                    Surface(modifier = Modifier.fillMaxSize(), color = Paper) {
+                        androidx.compose.foundation.layout.Box(
+                            Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.systemBars)
+                        ) {
+                            LedgerRoot()
+                        }
                     }
                 }
             }

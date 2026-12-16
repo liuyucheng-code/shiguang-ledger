@@ -2,16 +2,17 @@
 
 随手记账的安卓 app。清新手帐风，数据全部存在本机。
 
-当前进度：**1.10.0** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
-**AI 识别**、**账户管理 / 分类管理 / 账单导入导出**、**多账本**，以及 **手帐视觉体系**（奶油纸、胶带贴纸、账单按天分卡）。
-1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复（详见对应小节）。
+当前进度：**2.0.1（M2）** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
+**AI 识别**、**账户管理 / 分类管理 / 账单导入导出**、**多账本**、**设置页**（字号、周起始日、隐藏金额、隐私说明 / 开源许可 / 意见反馈），
+以及 **手帐视觉体系**（奶油纸、胶带贴纸、账单按天分卡）。
+1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复，1.10.0 上多账本和 Room 真实迁移（详见对应小节）。
 
 ## 怎么跑
 
 ```bash
 # 需要 JDK 17 和 Android SDK（compileSdk 34）
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/shiguang-v1.10.0-debug.apk
+adb install -r app/build/outputs/apk/release/shiguang-v2.0.1-release.apk
 ```
 
 debug 默认只打 `arm64-v8a`（约 30MB）；要在 x86_64 模拟器上跑，用 `./gradlew assembleDebug -PwithEmulator=true`（约 60MB）。
@@ -37,6 +38,7 @@ app/src/main/java/com/shiguang/ledger
 │  ├─ prefs/ProfilePrefs.kt  头像（DataStore；老版本的账本名只用于升级时搬到第一本账）
 │  ├─ prefs/LedgerPrefs.kt   当前账本 id（DataStore）
 │  ├─ prefs/SetupPrefs.kt    「一次性升级做没做」的开关（默认分类补种、多账本引导）
+│  ├─ prefs/SettingsPrefs.kt 设置页偏好：字号倍率、周起始日、隐藏金额（DataStore）
 │  └─ repo/                  LedgerRepository（含导入合并、判重）
 ├─ service/
 │  ├─ QuickBallService.kt        常驻悬浮球（前台服务 + WindowManager）
@@ -48,10 +50,10 @@ app/src/main/java/com/shiguang/ledger
 │  ├─ MlKitOcr.kt            离线中文 OCR（ML Kit bundled 版）
 │  └─ LlmClient.kt / AiRecognizer.kt  模型识别（文本路由 + 视觉兜底）
 └─ ui/
-   ├─ LedgerRoot.kt          4 个 Tab + NavHost（含账户 / 分类 / 数据 / 多账本四个二级页）
-   ├─ theme/                 手帐风色板、手写字体
+   ├─ LedgerRoot.kt          4 个 Tab + NavHost（含账户 / 分类 / 数据 / 多账本 / 设置五个二级页）
+   ├─ theme/                 手帐风色板、手写字体、AppFontScale（全 App 字号倍率）
    ├─ component/             LedgerCard、虚线、胶带、金额、键盘、BallStyles、RecordText、EmojiPicker、ConfirmDialog
-   └─ page/                  home / record / bills / stats / calendar / mine / quick
+   └─ page/                  home / record / bills / stats / calendar / mine / quick / settings
 ```
 
 ## 几条硬约定
@@ -390,11 +392,30 @@ ViewModel 会跨 Tab、跨后台存活，App 前一天打开过、第二天回�
 
 **验证**：`assembleDebug` 通过；`2.json` 的表结构、索引、`ledgerId` 默认值与迁移脚本逐项核对一致。（真机升级 / 切换待实测。）
 
-## 下一站（M2）
+## 设置页（2.0.0 / M2）
+
+**入口**：我的 → 右上角「设置 ⚙」。
+
+- **字体大小**：小 / 标准 / 大 / 特大四档（倍率 0.9 / 1.0 / 1.15 / 1.3），改完立即生效。实现是 `AppFontScale` 把 `SettingsPrefs.fontScale` 乘到 `LocalDensity.fontScale` 上，全 App 的 sp 一次生效；主界面、一键记账设置页和确认卡都套了这层。
+- **周起始日**：周一 / 周日，默认周日（保持原日历表头）。只影响日历：表头顺序和 1 号的偏移按 `(dayOfWeek - weekStart + 7) % 7` 重算，`CalendarViewModel` 直接订阅 `weekStartFlow`，改完日历立刻重排。
+- **隐藏金额**：开关打开后，首页（大金额、三张小卡、最近支出列表）和账单页（汇总条、每天的小计、每笔金额）显示 `****`；点任意一处金额临时显示 5 秒，再点重新计时，到点自动遮回去。
+- **关于**：版本号（读 `BuildConfig.VERSION_NAME`）、隐私说明（从「我的」页搬过来的那段，弹层展示）、开源许可（MIT 全文 + Ma Shan Zheng 字体 OFL 说明，弹层可滚动）、意见反馈（跳 GitHub Issues）。
+- 「我的」页原来的隐私说明卡片和「意见反馈」占位入口已移除，避免两处重复。
+
+**新增 / 改动文件**
+
+- 新增：`data/prefs/SettingsPrefs.kt`、`ui/theme/AppScale.kt`、`ui/page/settings/SettingsScreen.kt`
+- 改动：`MainActivity` / `QuickSettingsActivity` / `QuickConfirmActivity`（套字号倍率）、`CalendarViewModel` / `CalendarScreen`（周起始日）、`HomeScreen` / `BillsScreen`（隐藏金额）、`Components.LedgerRow`（金额可单独点）、`MineScreen` / `LedgerRoot`（设置入口与路由）、`app/build.gradle.kts`（版本 2.0.0 / versionCode 14）
+
+**验证**（模拟器实测，x86_64 包）：设置页四档字号切换与特大字号下各页排版、周一表头与 12 月 1 日偏移正确、隐藏金额遮罩与点金额 5 秒后自动恢复、隐私 / 许可弹层、意见反馈跳转 Chrome 均正常。
+
+**2.0.1 微调**：标准字号档下把副标题、说明、右侧状态值等小字整体上调一档，主文字不动——`LType.Meta` 10→11.5、汇总条标签 9.5→11 / 数值 12.5→13、日历与账单日期头 11.5→12.5 / 相对日 9→10.5 / 当日支出 9~9.5→11、日历提示 9→10.5、「已记录」9.5→11、一键记账副行 9→10.5、菜单右侧值 9.5→11。对比图见 `_mockups/font-size-compare.html`。
+
+## 下一站
 
 原计划的自动记账（通知/短信/无障碍三条采集通道 + 待确认队列）往后放，等一键记账在真机上跑一段时间、拿到识别率再说。
-真正值得先补的：预算、月度总结，以及自动备份。
-（账户管理、分类管理已在 1.8.0 补齐；多账本和 Room 真实迁移已在 1.10.0 补齐。）
+真正值得先补的：预算、月度总结、自动备份、应用锁。
+（账户管理、分类管理已在 1.8.0 补齐；多账本和 Room 真实迁移已在 1.10.0 补齐；设置页在 2.0.0 补齐。）
 
 ## 许可
 

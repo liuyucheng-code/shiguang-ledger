@@ -250,7 +250,12 @@ fun StatsScreen() {
 @Composable
 private fun CompareBar(label: String, value: Long, max: Long, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = LType.Tiny.copy(fontSize = 8.5.sp), modifier = Modifier.width(20.dp))
+        Text(
+            label,
+            style = LType.Tiny.copy(fontSize = 8.5.sp),
+            maxLines = 1,
+            modifier = Modifier.width(26.dp)
+        )
         SlimBar(
             ratio = if (max > 0) value.toFloat() / max else 0f,
             color = color,
@@ -260,7 +265,8 @@ private fun CompareBar(label: String, value: Long, max: Long, color: Color) {
         Text(
             Money.format(value).substringBefore('.'),
             style = LType.Tiny.copy(fontSize = 9.sp, color = Ink),
-            modifier = Modifier.width(42.dp)
+            maxLines = 1,
+            modifier = Modifier.width(50.dp)
         )
     }
 }

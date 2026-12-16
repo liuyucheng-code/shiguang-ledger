@@ -421,12 +421,12 @@ fun StatStrip(items: List<StripItem>, modifier: Modifier = Modifier) {
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(item.label, style = TextStyle(fontSize = 9.5.sp, color = Ink2))
+                    Text(item.label, style = TextStyle(fontSize = 11.sp, color = Ink2))
                     Spacer(Modifier.height(3.dp))
                     Text(
                         item.value,
                         style = TextStyle(
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             color = item.color,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.3).sp
@@ -568,7 +568,9 @@ fun LedgerRow(
     showDivider: Boolean = true,
     badge: String? = null,
     badgeColor: Color = Mint,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    /** 点金额本身的动作（隐藏金额时点一下临时显示），不触发整行点击 */
+    onAmountClick: (() -> Unit)? = null
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -605,7 +607,16 @@ fun LedgerRow(
                 Text(meta, style = LType.Meta, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(6.dp))
-            Text(amount, style = LType.Amount.copy(color = amountColor), maxLines = 1)
+            Text(
+                amount,
+                style = LType.Amount.copy(color = amountColor),
+                maxLines = 1,
+                modifier = if (onAmountClick != null) {
+                    Modifier.tapable { onAmountClick() }.padding(horizontal = 2.dp, vertical = 4.dp)
+                } else {
+                    Modifier
+                }
+            )
             if (showChevron) {
                 Spacer(Modifier.width(4.dp))
                 Text("›", style = TextStyle(fontSize = 14.sp, color = Color(0xFFDECDB8)))
