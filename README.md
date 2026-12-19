@@ -8,6 +8,34 @@
 以及 **手帐视觉体系**（奶油纸、胶带贴纸、账单按天分卡）。
 1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复，1.10.0 上多账本和 Room 真实迁移，2.0.x 上设置页（详见对应小节）。
 
+## 界面
+
+2.1.0 实机截图（模拟器 1080×2400，演示数据）：
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/home.png" width="210"><br>首页</td>
+<td align="center"><img src="docs/screenshots/bills.png" width="210"><br>账单</td>
+<td align="center"><img src="docs/screenshots/stats.png" width="210"><br>统计</td>
+<td align="center"><img src="docs/screenshots/calendar.png" width="210"><br>记账日历</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/mine.png" width="210"><br>我的</td>
+<td align="center"><img src="docs/screenshots/backup.png" width="210"><br>备份与同步</td>
+<td align="center"><img src="docs/screenshots/settings.png" width="210"><br>设置</td>
+<td></td>
+</tr>
+</table>
+
+<details>
+<summary>原型设计稿（手帐风 12 屏 + 备份与同步专稿）</summary>
+
+![原型总览](prototype/overview.png)
+
+![备份与同步原型](prototype/backup.png)
+
+</details>
+
 ## 怎么跑
 
 ```bash
@@ -434,6 +462,7 @@ ViewModel 会跨 Tab、跨后台存活，App 前一天打开过、第二天回�
 - 新增：`data/prefs/BackupPrefs.kt`、`data/io/BackupStore.kt`、`data/io/BackupManager.kt`、`ui/page/backup/BackupViewModel.kt`、`ui/page/backup/BackupScreen.kt`
 - 改动：`LedgerApp`（持有 `BackupManager`）、`MainActivity`（`onResume` 自动备份检查）、`MineScreen`（备份入口与状态文案）、`LedgerRoot`（`backup` 路由）、`app/build.gradle.kts`（版本 2.1.0 / versionCode 16）
 - 原型：`prototype/backup.html`、`prototype/backup.png`
+- 实机截图：`docs/screenshots/backup.png`（连同首页 / 账单 / 统计 / 日历 / 我的 / 设置一并放进了 README 的「界面」一节）
 
 **验证**（模拟器 x86_64 实测）：进入页面显示空状态与「未开启」；点「立即备份」先弹文件夹选择器，选 `Documents/拾光账本备份` 并允许访问后写入 `拾光账本-手动-20261219-2329.json`，toast「已备份 · 4 笔」，统计条、记录列表刷新；开自动备份后频率可选、下次日期按「开启时间 + 间隔」计算，切「每天」后变 12 月 20 日（周日）；关掉开关后频率置灰、文案变「关闭中 · 只能手动备份」，「我的」入口变「上次 刚刚 ›」；把模拟器时间拨后一天回到前台，toast「已自动备份 · 4 笔」并多出 `自动` 文件，列表自动刷新；保留份数设 3 后再攒自动备份，最旧的自动份被删、手动份保留；恢复弹窗点「合并恢复」toast「已恢复 3 笔，新增 1 笔，跳过 2 笔重复，新建 1 个分类」；删除单份备份二次确认后文件消失、回到空状态；同步页签占位与「← 先用本地备份」正常。release 包 `shiguang-v2.1.0-release.apk`（33MB，arm64-v8a + armeabi-v7a，versionCode 16）构建通过。
 
