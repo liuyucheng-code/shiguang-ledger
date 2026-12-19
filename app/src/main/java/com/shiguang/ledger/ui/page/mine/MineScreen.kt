@@ -40,6 +40,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shiguang.ledger.data.io.BackupText
+import com.shiguang.ledger.data.prefs.BackupPrefs
 import com.shiguang.ledger.data.prefs.ProfilePrefs
 import com.shiguang.ledger.data.prefs.QuickPrefs
 import com.shiguang.ledger.ui.component.CoffeeRing
@@ -78,13 +80,15 @@ fun MineScreen(
     onOpenCategories: () -> Unit,
     onOpenData: () -> Unit,
     onOpenLedgers: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenBackup: () -> Unit
 ) {
     val vm = ledgerViewModel { MineViewModel(it) }
     val state by vm.state.collectAsState()
     val ctx = LocalContext.current
     val quick by QuickPrefs.flow(ctx).collectAsState(initial = QuickPrefs.Ball())
     val profile by ProfilePrefs.flow(ctx).collectAsState(initial = ProfilePrefs.Profile())
+    val backupCfg by BackupPrefs.flow(ctx).collectAsState(initial = BackupPrefs.BackupConfig())
     var editingProfile by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -304,7 +308,7 @@ fun MineScreen(
         // ---- 第二组菜单 ----
         item {
             PaperCard(corner = 16.dp, padding = PaddingValues(horizontal = 12.dp, vertical = 2.dp)) {
-                MenuRow("☁️", LilacBg, "备份与同步", "未开启 ›") { onToast("备份在 M4 做") }
+                MenuRow("☁️", LilacBg, "备份与同步", "${BackupText.entryText(backupCfg)} ›") { onOpenBackup() }
                 DashedLine()
                 MenuRow("🔒", PaperDeep, "应用锁", "未开启 ›") { onToast("应用锁在 M4 做") }
                 DashedLine()

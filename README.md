@@ -2,17 +2,18 @@
 
 随手记账的安卓 app。清新手帐风，数据全部存在本机。
 
-当前进度：**2.0.1（M2）** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
-**AI 识别**、**账户管理 / 分类管理 / 账单导入导出**、**多账本**、**设置页**（字号、周起始日、隐藏金额、隐私说明 / 开源许可 / 意见反馈），
+当前进度：**2.1.0** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
+**AI 识别**、**账户管理 / 分类管理 / 账单导入导出**、**多账本**、**设置页**（字号、周起始日、隐藏金额、隐私说明 / 开源许可 / 意见反馈）、
+**备份与同步**（本地自动备份：开关 + 频率 + 保留份数 + 一键恢复，云同步页签先占位），
 以及 **手帐视觉体系**（奶油纸、胶带贴纸、账单按天分卡）。
-1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复，1.10.0 上多账本和 Room 真实迁移（详见对应小节）。
+1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复，1.10.0 上多账本和 Room 真实迁移，2.0.x 上设置页（详见对应小节）。
 
 ## 怎么跑
 
 ```bash
 # 需要 JDK 17 和 Android SDK（compileSdk 34）
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/release/shiguang-v2.0.1-release.apk
+adb install -r app/build/outputs/apk/release/shiguang-v2.1.0-release.apk
 ```
 
 debug 默认只打 `arm64-v8a`（约 30MB）；要在 x86_64 模拟器上跑，用 `./gradlew assembleDebug -PwithEmulator=true`（约 60MB）。
@@ -33,12 +34,14 @@ app/src/main/java/com/shiguang/ledger
 │  ├─ dao/                   RecordDao（含联表 VO）、CategoryDao、AccountDao（含余额统计）、LedgerDao
 │  ├─ AppDatabase.kt         Room 数据库（version 2，含 1→2 多账本迁移）
 │  ├─ SeedData.kt            首启播种的 49 个分类、4 个账户（含 1.8 追加的那批）
-│  ├─ io/                    LedgerBackup（JSON 编解码，带账本名）、LedgerCsv（CSV 编解码）
+│  ├─ io/                    LedgerBackup（JSON 编解码，带账本名）、LedgerCsv（CSV 编解码）、
+│  │                         BackupStore（SAF 文件夹读写 + 文件名解析 + 文案）、BackupManager（备份/清理/恢复/到点补跑）
 │  ├─ prefs/QuickPrefs.kt    一键记账的开关、样式、透明度、停靠位置（DataStore）
 │  ├─ prefs/ProfilePrefs.kt  头像（DataStore；老版本的账本名只用于升级时搬到第一本账）
 │  ├─ prefs/LedgerPrefs.kt   当前账本 id（DataStore）
 │  ├─ prefs/SetupPrefs.kt    「一次性升级做没做」的开关（默认分类补种、多账本引导）
 │  ├─ prefs/SettingsPrefs.kt 设置页偏好：字号倍率、周起始日、隐藏金额（DataStore）
+│  ├─ prefs/BackupPrefs.kt   备份偏好：自动开关、频率、保留份数、文件夹 uri、上次备份时间（DataStore）
 │  └─ repo/                  LedgerRepository（含导入合并、判重）
 ├─ service/
 │  ├─ QuickBallService.kt        常驻悬浮球（前台服务 + WindowManager）
@@ -50,10 +53,10 @@ app/src/main/java/com/shiguang/ledger
 │  ├─ MlKitOcr.kt            离线中文 OCR（ML Kit bundled 版）
 │  └─ LlmClient.kt / AiRecognizer.kt  模型识别（文本路由 + 视觉兜底）
 └─ ui/
-   ├─ LedgerRoot.kt          4 个 Tab + NavHost（含账户 / 分类 / 数据 / 多账本 / 设置五个二级页）
+   ├─ LedgerRoot.kt          4 个 Tab + NavHost（含账户 / 分类 / 数据 / 多账本 / 设置 / 备份六个二级页）
    ├─ theme/                 手帐风色板、手写字体、AppFontScale（全 App 字号倍率）
    ├─ component/             LedgerCard、虚线、胶带、金额、键盘、BallStyles、RecordText、EmojiPicker、ConfirmDialog
-   └─ page/                  home / record / bills / stats / calendar / mine / quick / settings
+   └─ page/                  home / record / bills / stats / calendar / mine / quick / settings / backup
 ```
 
 ## 几条硬约定
@@ -411,11 +414,34 @@ ViewModel 会跨 Tab、跨后台存活，App 前一天打开过、第二天回�
 
 **2.0.1 微调**：标准字号档下把副标题、说明、右侧状态值等小字整体上调一档，主文字不动——`LType.Meta` 10→11.5、汇总条标签 9.5→11 / 数值 12.5→13、日历与账单日期头 11.5→12.5 / 相对日 9→10.5 / 当日支出 9~9.5→11、日历提示 9→10.5、「已记录」9.5→11、一键记账副行 9→10.5、菜单右侧值 9.5→11。对比图见 `_mockups/font-size-compare.html`。
 
+## 备份与同步（2.1.0）
+
+**入口**：我的 → 备份与同步（右侧状态：`未开启` / `已开启 · 3 天前` / `上次 3 天前`，自动备份开着时显示薄荷绿）。页面分「备份 / 同步」两个页签，同步先占位（「云同步还在路上」）。
+
+- **自动备份**：开关 + 频率四档（每天 / 每 3 天 / 每周 / 每月，默认每周）+ 保留份数三档（3 / 5 / 10，默认 5）。关掉时频率置灰不可选。开关打开时把 `lastAutoAt` 记成当前时间，「下次自动备份」从那一刻往后算一个周期。
+- **不常驻后台**：自动备份在 `MainActivity.onResume` 里检查（`BackupManager.maybeAutoBackup`），距上次自动备份超过设定间隔才真的跑，跑完 toast「已自动备份 · N 笔」。没到点只是一次 DataStore 读。
+- **备份文件夹**：系统文件夹选择器（`OpenDocumentTree`）选一次、`takePersistableUriPermission` 长期记住，不申请存储权限。没选过文件夹时，开自动备份或点「立即备份」会先弹选择器，选完接着做。
+- **备份内容**：复用 `LedgerRepository.exportBackup()` 的 JSON 完整备份（全部账本 + 账户 + 分类 + 账单），和「数据导入导出」同格式、能互相恢复。
+- **文件名**：`拾光账本-自动-20261216-2140.json` / `拾光账本-手动-20261205-0841.json`；列表只认这个格式（正则），文件夹里用户自己的别的文件不碰。同一分钟重复备份会先删同名文件再写。
+- **保留份数**：只清最旧的**自动**备份，手动备份不自动删；删除后同步清掉笔数缓存。
+- **立即备份**：不受自动备份开关影响；备份中按钮变「正在备份…」，完成 toast「已备份 · 1,284 笔」并刷新列表。
+- **恢复**：读文件 → `repo.importBackupJson()`，合并 + 按笔去重，不删现有账单；弹窗写明合并口径，完成后提示「已恢复 1,271 笔，新增 12 笔，跳过 1,259 笔重复」。删除单份备份走 `ConfirmDialog` 二次确认。
+- **笔数缓存**：文件名不带笔数，`BackupPrefs.recordCounts` 缓存「文件名 → 笔数」（写入时记下），缓存没有的（比如用户从别处拷进来的备份）列表刷新时读文件补算并回写。
+- **空状态**：还没有备份时显示「还没有备份 · 点上面的立即备份，或开启自动备份」。
+
+**新增 / 改动文件**
+
+- 新增：`data/prefs/BackupPrefs.kt`、`data/io/BackupStore.kt`、`data/io/BackupManager.kt`、`ui/page/backup/BackupViewModel.kt`、`ui/page/backup/BackupScreen.kt`
+- 改动：`LedgerApp`（持有 `BackupManager`）、`MainActivity`（`onResume` 自动备份检查）、`MineScreen`（备份入口与状态文案）、`LedgerRoot`（`backup` 路由）、`app/build.gradle.kts`（版本 2.1.0 / versionCode 16）
+- 原型：`prototype/backup.html`、`prototype/backup.png`
+
+**验证**（模拟器 x86_64 实测）：进入页面显示空状态与「未开启」；点「立即备份」先弹文件夹选择器，选 `Documents/拾光账本备份` 并允许访问后写入 `拾光账本-手动-20261219-2329.json`，toast「已备份 · 4 笔」，统计条、记录列表刷新；开自动备份后频率可选、下次日期按「开启时间 + 间隔」计算，切「每天」后变 12 月 20 日（周日）；关掉开关后频率置灰、文案变「关闭中 · 只能手动备份」，「我的」入口变「上次 刚刚 ›」；把模拟器时间拨后一天回到前台，toast「已自动备份 · 4 笔」并多出 `自动` 文件，列表自动刷新；保留份数设 3 后再攒自动备份，最旧的自动份被删、手动份保留；恢复弹窗点「合并恢复」toast「已恢复 3 笔，新增 1 笔，跳过 2 笔重复，新建 1 个分类」；删除单份备份二次确认后文件消失、回到空状态；同步页签占位与「← 先用本地备份」正常。release 包 `shiguang-v2.1.0-release.apk`（33MB，arm64-v8a + armeabi-v7a，versionCode 16）构建通过。
+
 ## 下一站
 
 原计划的自动记账（通知/短信/无障碍三条采集通道 + 待确认队列）往后放，等一键记账在真机上跑一段时间、拿到识别率再说。
-真正值得先补的：预算、月度总结、自动备份、应用锁。
-（账户管理、分类管理已在 1.8.0 补齐；多账本和 Room 真实迁移已在 1.10.0 补齐；设置页在 2.0.0 补齐。）
+真正值得先补的：预算、月度总结、应用锁、云同步。
+（账户管理、分类管理已在 1.8.0 补齐；多账本和 Room 真实迁移已在 1.10.0 补齐；设置页在 2.0.0 补齐；备份在 2.1.0 补齐。）
 
 ## 许可
 

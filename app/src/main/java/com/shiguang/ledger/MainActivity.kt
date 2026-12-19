@@ -1,6 +1,7 @@
 package com.shiguang.ledger
 
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,8 +18,10 @@ import com.shiguang.ledger.ui.LedgerRoot
 import com.shiguang.ledger.ui.theme.AppFontScale
 import com.shiguang.ledger.ui.theme.LedgerTheme
 import com.shiguang.ledger.ui.theme.Paper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
 
@@ -47,6 +50,23 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * 自动备份不常驻后台：每次回到前台检查一次，距上次自动备份超过设定间隔才真的跑。
+     * 没到点时只是一次 DataStore 读，不碰文件也不碰数据库。
+     */
+    override fun onResume() {
+        super.onResume()
+        val app = application as LedgerApp
+        lifecycleScope.launch {
+            val done = withContext(Dispatchers.IO) {
+                runCatching { app.backup.maybeAutoBackup() }.getOrNull()
+            }
+            if (done != null) {
+                Toast.makeText(this@MainActivity, "已自动备份 · ${done.recordCount} 笔", Toast.LENGTH_SHORT).show()
             }
         }
     }

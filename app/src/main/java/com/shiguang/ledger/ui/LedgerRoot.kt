@@ -41,6 +41,7 @@ import androidx.navigation.navArgument
 import com.shiguang.ledger.ui.component.TapeStyle
 import com.shiguang.ledger.ui.component.WashiTape
 import com.shiguang.ledger.ui.component.tapable
+import com.shiguang.ledger.ui.page.backup.BackupScreen
 import com.shiguang.ledger.ui.page.bills.BillsScreen
 import com.shiguang.ledger.ui.page.calendar.CalendarScreen
 import com.shiguang.ledger.ui.page.home.HomeScreen
@@ -70,6 +71,7 @@ object Route {
     const val CATEGORIES = "categories"
     const val DATA = "data"
     const val LEDGERS = "ledgers"
+    const val BACKUP = "backup"
 
     /** 设置页 */
     const val SETTINGS = "settings"
@@ -150,7 +152,8 @@ fun LedgerRoot() {
                     onOpenCategories = { nav.navigate(Route.CATEGORIES) },
                     onOpenData = { nav.navigate(Route.DATA) },
                     onOpenLedgers = { nav.navigate(Route.LEDGERS) },
-                    onOpenSettings = { nav.navigate(Route.SETTINGS) }
+                    onOpenSettings = { nav.navigate(Route.SETTINGS) },
+                    onOpenBackup = { nav.navigate(Route.BACKUP) }
                 )
             }
             composable(Route.SETTINGS) {
@@ -179,6 +182,12 @@ fun LedgerRoot() {
             }
             composable(Route.DATA) {
                 DataTransferScreen(
+                    onBack = { nav.popBackStack() },
+                    onToast = { toast(it) }
+                )
+            }
+            composable(Route.BACKUP) {
+                BackupScreen(
                     onBack = { nav.popBackStack() },
                     onToast = { toast(it) }
                 )

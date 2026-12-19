@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拾光账本 · 备份与同步 原型</title>
+<style>
+:root{
+  --paper:#FBEFDB;
+  --paper2:#FDF6E8;
+  --paper3:#F7E7CE;
+  --card:#FFFCF4;
+
+  --ink:#54423A;
+  --ink2:#9C8577;
+  --ink3:#C0AE9D;
+
+  --coral:#F0837B;
+  --coral-d:#D9695F;
+  --coral-l:#FFDCD6;
+  --coral-ll:#FFF1EE;
+
+  --mint:#4FAE9B;
+  --mint-d:#3F9587;
+  --mint-l:#D8F0E8;
+  --butter:#E8B45F;
+  --butter-l:#FCEBC8;
+  --sky:#7C9FD1;
+  --sky-l:#E2EBF8;
+  --lilac:#A48BCB;
+  --lilac-l:#ECE4F7;
+  --clay:#D9825F;
+  --clay-l:#FBE3D6;
+
+  --line:#EAD5B8;
+  --line2:#F1E2CC;
+
+  --hand:"STXingkai","华文行楷","Ma Shan Zheng","KaiTi","楷体",serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 8% 4%,#FFF8E9 0,transparent 30%),
+    radial-gradient(circle at 92% 10%,#FDE9E4 0,transparent 28%),
+    radial-gradient(circle at 50% 96%,#FCEFD8 0,transparent 42%),
+    #F4E6D0;
+  padding:44px 26px 80px;
+}
+.hand{font-family:var(--hand);font-weight:400;letter-spacing:1px}
+
+/* ================= 页头 ================= */
+.head{max-width:1240px;margin:0 auto 36px;text-align:center;position:relative}
+.head h1{font-size:42px;line-height:1.15}
+.head .sub{margin-top:10px;font-size:12.5px;color:#A38F7E;letter-spacing:1.6px}
+.head .note{margin:16px auto 0;max-width:680px;font-size:12px;line-height:1.9;color:#8E7767;background:rgba(255,252,244,.72);border:1.4px dashed #E7D2B4;border-radius:16px;padding:13px 18px;text-align:left}
+.head .note b{color:var(--coral-d)}
+.swatch{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.swatch i{width:30px;height:30px;border-radius:52% 48% 46% 54%/50% 46% 54% 50%;border:2.5px solid #FFFCF4;box-shadow:0 3px 9px rgba(170,140,110,.22)}
+
+/* ================= 章节 ================= */
+.chapter{max-width:1240px;margin:0 auto 44px}
+.ch-title{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;justify-content:center}
+.ch-title h2{font-size:26px;font-family:var(--hand);color:#4E3B31;letter-spacing:2px}
+.ch-title span{font-size:11px;color:#B29A86;letter-spacing:2px}
+.ch-desc{text-align:center;font-size:11.5px;color:#A08B7B;line-height:1.9;margin-bottom:24px}
+
+/* ================= 手机框 ================= */
+.board{display:flex;flex-wrap:wrap;gap:36px 26px;justify-content:center;align-items:flex-start}
+.phone{width:330px}
+.phone .cap{text-align:center;margin-top:12px;font-size:10.5px;color:#A08D7E;letter-spacing:.6px;line-height:1.7}
+.phone .cap b{color:var(--coral-d);letter-spacing:1px;margin-right:5px}
+.screen{
+  position:relative;width:330px;height:684px;
+  background:var(--paper);
+  border:6px solid #FFFDF8;
+  border-radius:36px;
+  box-shadow:0 18px 36px rgba(168,138,112,.22),0 3px 8px rgba(168,138,112,.10);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.screen.tall{height:884px}
+.screen::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:
+    radial-gradient(rgba(168,140,110,.20) .6px,transparent .7px),
+    radial-gradient(rgba(200,175,145,.14) .5px,transparent .6px);
+  background-size:5px 5px,11px 11px;
+  background-position:0 0,3px 4px;
+}
+.statusbar{height:26px;flex:0 0 26px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:9.5px;color:var(--ink2);letter-spacing:.4px;position:relative;z-index:3}
+.statusbar b{font-weight:600;letter-spacing:1px}
+.content{flex:1;overflow:hidden;padding:0 14px;position:relative;z-index:2}
+
+/* ================= 胶带 ================= */
+.tape{
+  position:absolute;height:21px;z-index:6;opacity:.93;
+  box-shadow:0 2px 7px rgba(178,142,118,.20);
+  clip-path:polygon(0 3%,100% 0,97% 22%,100% 44%,96% 66%,100% 88%,97% 100%,0 97%,3% 74%,0 52%,4% 30%);
+}
+.t-coral{background:repeating-linear-gradient(45deg,#FFD6CF 0 6px,#FFEDE8 6px 12px)}
+.t-mint{background:repeating-linear-gradient(-45deg,#CFEBE1 0 6px,#F1FAF5 6px 12px)}
+.t-butter{background:radial-gradient(#F3CB86 1.5px,transparent 1.6px) 0 0/8px 8px,#FDF1DA}
+.t-lilac{background:repeating-conic-gradient(#E1D6F4 0 25%,#F6F1FC 0 50%) 0 0/9px 9px}
+
+/* ================= 通用元件 ================= */
+.card{
+  background:var(--card);border-radius:15px;padding:11px 12px;position:relative;
+  border:1px solid #F5E4CB;
+  box-shadow:0 4px 13px rgba(190,156,128,.16),0 1px 0 rgba(255,255,255,.9) inset;
+  margin-bottom:9px;
+}
+.card.menu{padding:2px 12px}
+.sico{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:17px;flex:0 0 34px;
+  background:var(--s,#FFE1DB);border:2.5px solid #FFFDF8;
+  box-shadow:0 2px 7px rgba(186,152,120,.30),inset 0 -2px 5px rgba(255,255,255,.55);
+}
+.sico.sm{width:27px;height:27px;font-size:13px;flex:0 0 27px;border-width:2px;border-radius:9px}
+.sico.big{width:66px;height:66px;font-size:32px;flex:0 0 66px;border-width:3.5px}
+.dash{height:1px;margin:0;background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 8px)}
+
+/* 页头 */
+.hd{height:44px;display:flex;align-items:center;position:relative}
+.hd .back{font-size:22px;color:#B49C86;width:24px;line-height:1;flex:0 0 24px}
+.hd h2{font-family:var(--hand);font-size:21px;color:#4E3B31;position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+
+/* 手帐页签 */
+.ptabs{display:flex;gap:6px;padding-top:7px;margin:1px 0 9px}
+.ptab{
+  font-size:10.5px;padding:5px 15px 4px;color:#9C8577;background:#FFF9EC;border:1px solid #EEDCC2;
+  border-bottom:none;border-radius:9px 9px 2px 2px;position:relative;letter-spacing:.5px;
+}
+.ptab.on{background:var(--card);color:var(--coral-d);font-weight:700;box-shadow:0 -2px 6px rgba(190,156,128,.10)}
+.ptab.on::before{content:"";position:absolute;left:50%;top:-5px;transform:translateX(-50%) rotate(-6deg);width:26px;height:8px;background:rgba(255,205,197,.9)}
+.ptab .soon{font-size:7.5px;color:#B99F84;background:#F5E6D0;border-radius:6px;padding:1px 4px;margin-left:4px;vertical-align:1px;font-weight:400;letter-spacing:0}
+
+/* 统计条 */
+.strip{display:flex;background:var(--card);border-radius:14px;padding:9px 0;position:relative;box-shadow:0 4px 12px rgba(190,156,128,.14);margin-bottom:9px}
+.strip::after{content:"";position:absolute;inset:0;border-radius:14px;border:1.4px dashed #F3E4CD;pointer-events:none}
+.strip div{flex:1;text-align:center;border-right:1px dashed var(--line2)}
+.strip div:last-child{border:none}
+.strip em{display:block;font-size:8.5px;color:var(--ink2);font-style:normal;letter-spacing:1px}
+.strip b{display:block;font-size:12.5px;margin-top:3px;letter-spacing:-.3px}
+
+/* 开关 */
+.sw{width:36px;height:20px;border-radius:12px;position:relative;flex:0 0 36px;background:linear-gradient(90deg,#7FD0BF,#4FAE9B);box-shadow:inset 0 1px 3px rgba(40,110,95,.25)}
+.sw.off{background:#E7D8C6;box-shadow:inset 0 1px 3px rgba(140,110,80,.18)}
+.sw i{position:absolute;top:2px;left:18px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(120,90,60,.3)}
+.sw.off i{left:2px}
+
+/* 分段选择 */
+.choice{display:flex;gap:6px}
+.choice i{
+  flex:1;text-align:center;font-size:11px;font-style:normal;height:32px;line-height:32px;border-radius:10px;
+  color:var(--ink2);background:#F7E7CE;border:1px solid transparent;
+}
+.choice i.on{background:#FFDCD6;border-color:var(--coral);color:var(--coral-d);font-weight:600;box-shadow:0 2px 6px rgba(214,150,140,.16)}
+.choice.off i{opacity:.42}
+
+/* 提示条 */
+.hint{margin-top:9px;background:#FFF9EC;border:1px dashed #EEDCC2;border-radius:10px;padding:6px 9px;font-size:9.5px;color:#A08B7B;display:flex;align-items:center;gap:5px}
+.hint b{color:#8E7767;font-weight:600}
+
+/* 主按钮 */
+.btn{
+  height:42px;border-radius:15px;display:flex;align-items:center;justify-content:center;gap:8px;
+  background:linear-gradient(180deg,#F79E95,#E9776D);color:#FFFDF8;font-family:var(--hand);font-size:16px;letter-spacing:3px;
+  box-shadow:0 7px 15px rgba(226,118,108,.30),inset 0 0 0 1.3px rgba(255,255,255,.55),inset 0 0 0 2.8px rgba(255,220,212,.55);
+  margin-bottom:9px;position:relative;
+}
+.btn .ic{width:19px;height:19px;border-radius:50%;background:rgba(255,255,255,.94);color:#E9776D;display:grid;place-items:center;font-size:12px;font-family:system-ui;letter-spacing:0;box-shadow:0 1px 3px rgba(180,90,80,.25)}
+
+/* 小标题 */
+.sec{display:flex;align-items:baseline;margin:2px 2px 5px}
+.sec h4{font-family:var(--hand);font-size:15px;color:#4E3B31;font-weight:400;letter-spacing:1px}
+.sec span{margin-left:auto;font-size:9px;color:var(--ink3)}
+
+/* 记录行 */
+.rec{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1.4px dashed var(--line2)}
+.rec:last-child{border-bottom:none}
+.rec .rt{flex:1;min-width:0}
+.rec .rt b{font-size:11px;display:flex;align-items:center;gap:4px;font-weight:600;white-space:nowrap}
+.rec .rt span{display:block;font-size:8.5px;color:var(--ink3);margin-top:2px}
+.tag{font-size:7.5px;padding:1px 5px;border-radius:6px;font-weight:600;letter-spacing:0;line-height:1.5}
+.tag.auto{background:#D8F0E8;color:#3F9587}
+.tag.manual{background:#FCEBC8;color:#B0803A}
+.tag.new{background:#FFDCD6;color:#D9695F}
+.mini{font-size:9px;padding:4px 8px;border-radius:8px;background:#FFDCD6;color:#D9695F;font-weight:600;box-shadow:0 1px 4px rgba(210,140,130,.15);white-space:nowrap}
+.mini.ghost{background:#F7E7CE;color:#B49C86;box-shadow:none}
+.del{font-size:11px;color:#CDBAA6;padding:2px 0 2px 1px;line-height:1}
+
+/* 说明卡 */
+.note{border-radius:13px;padding:8px 10px;font-size:9px;line-height:1.75;display:flex;gap:6px;align-items:flex-start;margin-bottom:8px}
+.note.mint{background:#F0F7F3;border:1.3px solid #CBE3D6;color:#6B907E}
+.note.butter{background:#FDF4E6;border:1.3px solid #EFD8AE;color:#9A7B4E}
+.note em{font-style:normal;flex:0 0 auto}
+
+/* 弹窗 */
+.dim{position:absolute;inset:0;background:rgba(84,66,58,.36);z-index:10;display:flex;align-items:center;justify-content:center;padding:0 18px}
+.dlg{width:100%;background:#FFFCF4;border-radius:20px;padding:15px 15px 13px;box-shadow:0 16px 34px rgba(90,66,50,.32);border:1.5px solid #FFFDF8;position:relative}
+.dlg .dt{display:flex;align-items:center;gap:8px}
+.dlg .dt h3{font-family:var(--hand);font-size:18px;color:#4E3B31;letter-spacing:1px;font-weight:400}
+.dlg .dbox{margin-top:11px;background:#FFF9EC;border:1px dashed #EEDCC2;border-radius:11px;padding:8px 10px}
+.dlg .dbox b{display:block;font-size:11px;color:var(--ink);font-weight:600}
+.dlg .dbox span{display:block;font-size:9px;color:var(--ink2);margin-top:3px}
+.dlg p{margin-top:10px;font-size:10px;line-height:1.8;color:var(--ink2)}
+.dlg p b{color:var(--coral-d)}
+.dlg .acts{display:flex;gap:8px;margin-top:13px}
+.dlg .acts i{flex:1;height:36px;border-radius:11px;display:grid;place-items:center;font-size:11.5px;font-style:normal;font-weight:600}
+.dlg .acts .no{background:#F7E7CE;color:#A08B7B}
+.dlg .acts .yes{background:linear-gradient(180deg,#F79E95,#E9776D);color:#FFFDF8;box-shadow:0 5px 12px rgba(226,118,108,.28)}
+
+/* 占位页 */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 8px 40px;position:relative}
+.empty .bigwrap{position:relative;margin-bottom:22px}
+.empty h3{font-family:var(--hand);font-size:21px;color:#4E3B31;letter-spacing:1.5px;font-weight:400}
+.empty p{margin-top:10px;font-size:10.5px;line-height:1.9;color:var(--ink2);max-width:230px}
+.empty .dbox{margin-top:16px;background:#FFF9EC;border:1.3px dashed #EEDCC2;border-radius:13px;padding:9px 12px;font-size:9.5px;line-height:1.8;color:#A08B7B;max-width:250px}
+.empty .link{margin-top:16px;font-size:10.5px;color:var(--coral-d);font-weight:600;background:#FFDCD6;padding:6px 14px;border-radius:11px;box-shadow:0 2px 6px rgba(210,140,130,.16)}
+
+/* ================= 底部说明 ================= */
+.sheetwrap{max-width:1020px;margin:0 auto}
+.entrybox{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+.entrycard{width:300px;background:var(--card);border-radius:16px;padding:4px 12px;box-shadow:0 4px 13px rgba(190,156,128,.14);border:1px solid #F5E4CB}
+.entrycard .lbl{font-size:9px;color:var(--ink3);padding:8px 2px 0;letter-spacing:.5px}
+.mrow{display:flex;align-items:center;gap:9px;height:42px;border-top:1.4px dashed var(--line2);margin-top:4px;font-size:11.5px}
+.mrow .rt{margin-left:auto;font-size:10px;color:var(--ink3)}
+.mrow .rt.ok{color:var(--mint)}
+.mrow .arrow{color:#DECDB8;font-size:13px;margin-left:2px}
+
+table.rules{width:100%;margin-top:22px;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 5px 14px rgba(190,156,128,.14);font-size:11px}
+table.rules th,table.rules td{padding:9px 13px;text-align:left;border-bottom:1px dashed var(--line2);vertical-align:top;line-height:1.7}
+table.rules th{background:var(--paper);font-size:10px;color:#8A735F;letter-spacing:1px;font-weight:600}
+table.rules tr:last-child td{border-bottom:none}
+table.rules td:first-child{width:92px;color:#8A6F5C;font-weight:600;white-space:nowrap}
+table.rules td code{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#8A6F5C;background:#FBF0DE;border-radius:4px;padding:1px 4px}
+
+.foot{max-width:760px;margin:26px auto 0;text-align:center;font-size:11px;line-height:2;color:#A08D7E;border-top:1.4px dashed #E3CDB0;padding-top:20px}
+.foot b{color:#C97A72}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1 class="hand">拾光账本 · 备份与同步</h1>
+  <div class="sub">本地自动备份 ／ 频率可选 ／ 一键恢复 ／ 云同步先占位</div>
+  <div class="swatch">
+    <i style="background:#FBEFDB"></i><i style="background:#F0837B"></i><i style="background:#4FAE9B"></i>
+    <i style="background:#E8B45F"></i><i style="background:#A48BCB"></i><i style="background:#7C9FD1"></i>
+  </div>
+  <div class="note">
+    这版只做<b>备份</b>：自动备份开关 + 频率（每天 / 每 3 天 / 每周 / 每月），备份文件写到你自己选的文件夹，和「数据导入导出」用同一个 JSON 格式。
+    <b>同步</b>留一个页签占位，先不做。备份内容、文件名、触发时机见页面底部的规则表。
+  </div>
+</div>
+
+<!-- ==================== 01 主页面 ==================== -->
+<div class="chapter">
+  <div class="ch-title"><h2>01 · 备份页</h2><span>开 / 关 两种状态</span></div>
+  <div class="ch-desc">「我的 → 备份与同步」进来就是这一页。开关、频率、立即备份、存哪、备份记录，从上到下一屏看完。</div>
+  <div class="board">
+
+    <!-- ① 自动备份开启 -->
+    <figure class="phone">
+      <div class="screen tall">
+        <div class="statusbar"><b>23:10</b><span>●●● ⌁ ▮</span></div>
+        <div class="content">
+          <div class="hd"><span class="back">‹</span><h2 class="hand">备份与同步</h2></div>
+
+          <div class="ptabs">
+            <div class="ptab on">备份</div>
+            <div class="ptab">同步<span class="soon">待上线</span></div>
+          </div>
+
+          <div class="strip">
+            <div><em>上次备份</em><b>3 天前</b></div>
+            <div><em>备份份数</em><b>5 份</b></div>
+            <div><em>占用空间</em><b>0.9 MB</b></div>
+          </div>
+
+          <!-- 自动备份 -->
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:9px">
+              <div class="sico" style="--s:#ECE4F7">☁️</div>
+              <div style="flex:1;min-width:0">
+                <b style="display:block;font-size:12.5px;font-weight:600">自动备份</b>
+                <span style="display:block;font-size:9px;color:var(--ink3);margin-top:2px">每周自动备份一次，只存本机</span>
+              </div>
+              <div class="sw"><i></i></div>
+            </div>
+            <div class="dash" style="margin:10px 0 9px"></div>
+            <div style="display:flex;align-items:baseline;margin-bottom:6px">
+              <span style="font-size:10px;color:var(--ink2);font-weight:600">备份频率</span>
+              <span style="margin-left:auto;font-size:8.5px;color:var(--ink3)">到点后打开 App 时执行</span>
+            </div>
+            <div class="choice">
+              <i>每天</i><i>每 3 天</i><i class="on">每周</i><i>每月</i>
+            </div>
+            <div class="hint">⏰ <span>下次自动备份：<b>12 月 23 日（周三）</b></span></div>
+          </div>
+
+          <!-- 立即备份 -->
+          <div class="btn"><span class="ic">↓</span>立即备份</div>
+
+          <!-- 存到哪 -->
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:9px;padding:8px 0">
+              <div class="sico" style="--s:#FCEBC8">📁</div>
+              <div style="flex:1;min-width:0">
+                <b style="display:block;font-size:12px;font-weight:600">备份文件夹</b>
+                <span style="display:block;font-size:8.5px;color:var(--ink3);margin-top:2px">Documents/拾光账本备份</span>
+              </div>
+              <span style="color:#DBC8B2;font-size:14px">›</span>
+            </div>
+            <div class="dash"></div>
+            <div style="display:flex;align-items:baseline;margin:9px 0 6px">
+              <span style="font-size:10px;color:var(--ink2);font-weight:600">保留份数</span>
+              <span style="margin-left:auto;font-size:8.5px;color:var(--ink3)">只清自动备份，手动的不删</span>
+            </div>
+            <div class="choice" style="margin-bottom:4px">
+              <i>3 份</i><i class="on">5 份</i><i>10 份</i>
+            </div>
+          </div>
+
+          <!-- 备份记录 -->
+          <div class="sec"><h4>备份记录</h4><span>共 5 份 · 最新在最上面</span></div>
+          <div class="card menu">
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt">
+                <b>12月16日 21:40 <span class="tag auto">自动</span><span class="tag new">最新</span></b>
+                <span>1,284 笔 · 186 KB</span>
+              </div>
+              <span class="mini">恢复</span>
+              <span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt">
+                <b>12月09日 21:12 <span class="tag auto">自动</span></b>
+                <span>1,271 笔 · 184 KB</span>
+              </div>
+              <span class="mini">恢复</span>
+              <span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#FCEBC8">✋</div>
+              <div class="rt">
+                <b>12月05日 08:41 <span class="tag manual">手动</span></b>
+                <span>1,260 笔 · 182 KB</span>
+              </div>
+              <span class="mini">恢复</span>
+              <span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt">
+                <b>12月02日 20:55 <span class="tag auto">自动</span></b>
+                <span>1,252 笔 · 181 KB</span>
+              </div>
+              <span class="mini">恢复</span>
+              <span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt">
+                <b>11月25日 21:03 <span class="tag auto">自动</span></b>
+                <span>1,244 笔 · 180 KB</span>
+              </div>
+              <span class="mini">恢复</span>
+              <span class="del">🗑️</span>
+            </div>
+          </div>
+
+          <div class="note mint">
+            <em>🔐</em><span>备份文件存在你选的文件夹里，不上传任何服务器。重装或换手机时，选这份文件就能恢复。</span>
+          </div>
+        </div>
+      </div>
+      <figcaption class="cap"><b>状态 A</b>自动备份已开启 · 每周一次</figcaption>
+    </figure>
+
+    <!-- ② 自动备份关闭 -->
+    <figure class="phone">
+      <div class="screen">
+        <div class="statusbar"><b>23:10</b><span>●●● ⌁ ▮</span></div>
+        <div class="content">
+          <div class="hd"><span class="back">‹</span><h2 class="hand">备份与同步</h2></div>
+
+          <div class="ptabs">
+            <div class="ptab on">备份</div>
+            <div class="ptab">同步<span class="soon">待上线</span></div>
+          </div>
+
+          <div class="strip">
+            <div><em>上次备份</em><b>3 天前</b></div>
+            <div><em>备份份数</em><b>5 份</b></div>
+            <div><em>占用空间</em><b>0.9 MB</b></div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:9px">
+              <div class="sico" style="--s:#F2EDE4">☁️</div>
+              <div style="flex:1;min-width:0">
+                <b style="display:block;font-size:12.5px;font-weight:600">自动备份</b>
+                <span style="display:block;font-size:9px;color:var(--ink3);margin-top:2px">关闭中 · 只能手动备份</span>
+              </div>
+              <div class="sw off"><i></i></div>
+            </div>
+            <div class="dash" style="margin:10px 0 9px"></div>
+            <div style="display:flex;align-items:baseline;margin-bottom:6px">
+              <span style="font-size:10px;color:var(--ink2);font-weight:600;opacity:.5">备份频率</span>
+              <span style="margin-left:auto;font-size:8.5px;color:var(--ink3)">开启后才能选</span>
+            </div>
+            <div class="choice off">
+              <i>每天</i><i>每 3 天</i><i class="on">每周</i><i>每月</i>
+            </div>
+            <div class="hint">💤 <span>开启自动备份后，到点打开 App 会自动存一份</span></div>
+          </div>
+
+          <div class="btn"><span class="ic">↓</span>立即备份</div>
+
+          <div class="card">
+            <div style="display:flex;align-items:center;gap:9px;padding:8px 0">
+              <div class="sico" style="--s:#FCEBC8">📁</div>
+              <div style="flex:1;min-width:0">
+                <b style="display:block;font-size:12px;font-weight:600">备份文件夹</b>
+                <span style="display:block;font-size:8.5px;color:var(--ink3);margin-top:2px">Documents/拾光账本备份</span>
+              </div>
+              <span style="color:#DBC8B2;font-size:14px">›</span>
+            </div>
+            <div class="dash"></div>
+            <div style="display:flex;align-items:baseline;margin:9px 0 6px">
+              <span style="font-size:10px;color:var(--ink2);font-weight:600">保留份数</span>
+              <span style="margin-left:auto;font-size:8.5px;color:var(--ink3)">只清自动备份，手动的不删</span>
+            </div>
+            <div class="choice" style="margin-bottom:4px">
+              <i>3 份</i><i class="on">5 份</i><i>10 份</i>
+            </div>
+          </div>
+
+          <div class="sec"><h4>备份记录</h4><span>共 5 份 · 最新在最上面</span></div>
+          <div class="card menu">
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt">
+                <b>12月16日 21:40 <span class="tag auto">自动</span><span class="tag new">最新</span></b>
+                <span>1,284 笔 · 186 KB</span>
+              </div>
+              <span class="mini">恢复</span>
+              <span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt">
+                <b>12月09日 21:12 <span class="tag auto">自动</span></b>
+                <span>1,271 笔 · 184 KB</span>
+              </div>
+              <span class="mini">恢复</span>
+              <span class="del">🗑️</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="cap"><b>状态 B</b>自动备份关闭 · 频率置灰不可选</figcaption>
+    </figure>
+
+    <!-- ③ 恢复确认 -->
+    <figure class="phone">
+      <div class="screen">
+        <div class="statusbar"><b>23:10</b><span>●●● ⌁ ▮</span></div>
+        <div class="content">
+          <div class="hd"><span class="back">‹</span><h2 class="hand">备份与同步</h2></div>
+          <div class="ptabs">
+            <div class="ptab on">备份</div>
+            <div class="ptab">同步<span class="soon">待上线</span></div>
+          </div>
+          <div class="sec"><h4>备份记录</h4><span>共 5 份 · 最新在最上面</span></div>
+          <div class="card menu">
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt"><b>12月16日 21:40 <span class="tag auto">自动</span></b><span>1,284 笔 · 186 KB</span></div>
+              <span class="mini">恢复</span><span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt"><b>12月09日 21:12 <span class="tag auto">自动</span></b><span>1,271 笔 · 184 KB</span></div>
+              <span class="mini">恢复</span><span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#FCEBC8">✋</div>
+              <div class="rt"><b>12月05日 08:41 <span class="tag manual">手动</span></b><span>1,260 笔 · 182 KB</span></div>
+              <span class="mini">恢复</span><span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt"><b>12月02日 20:55 <span class="tag auto">自动</span></b><span>1,252 笔 · 181 KB</span></div>
+              <span class="mini">恢复</span><span class="del">🗑️</span>
+            </div>
+            <div class="rec">
+              <div class="sico sm" style="--s:#D8F0E8">🔄</div>
+              <div class="rt"><b>11月25日 21:03 <span class="tag auto">自动</span></b><span>1,244 笔 · 180 KB</span></div>
+              <span class="mini">恢复</span><span class="del">🗑️</span>
+            </div>
+          </div>
+        </div>
+        <div class="dim">
+          <div class="dlg">
+            <div class="dt">
+              <div class="sico" style="--s:#FFDCD6;width:32px;height:32px;flex:0 0 32px;font-size:16px">📥</div>
+              <h3>恢复这份备份？</h3>
+            </div>
+            <div class="dbox">
+              <b>12 月 09 日 21:12 · 自动备份</b>
+              <span>1,271 笔 · 184 KB · 存在 拾光账本备份 文件夹</span>
+            </div>
+            <p>恢复是<b>合并</b>，不是覆盖：备份里缺的账本、账户、分类会补上，同一笔只留一份，不会删掉现在的账单。</p>
+            <div class="acts"><i class="no">取消</i><i class="yes">合并恢复</i></div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="cap"><b>弹窗</b>恢复前确认 · 说明合并口径</figcaption>
+    </figure>
+
+    <!-- ④ 同步占位 -->
+    <figure class="phone">
+      <div class="screen">
+        <div class="statusbar"><b>23:10</b><span>●●● ⌁ ▮</span></div>
+        <div class="content" style="display:flex;flex-direction:column">
+          <div class="hd"><span class="back">‹</span><h2 class="hand">备份与同步</h2></div>
+          <div class="ptabs">
+            <div class="ptab">备份</div>
+            <div class="ptab on">同步</div>
+          </div>
+          <div class="empty">
+            <div class="bigwrap">
+              <div class="sico big" style="--s:#ECE4F7">☁️</div>
+              <span class="tape t-lilac" style="left:-12px;top:-8px;width:38px;height:14px;transform:rotate(-8deg)"></span>
+            </div>
+            <h3 class="hand">云同步还在路上</h3>
+            <p>先把备份做扎实：文件存在你自己的文件夹里，重装、换机都能导回来。</p>
+            <div class="dbox">云同步上线后，用同一个账号把多台设备接起来，这边留个位置。</div>
+            <div class="link">← 先用本地备份</div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="cap"><b>占位</b>同步页签 · 这版不做</figcaption>
+    </figure>
+
+  </div>
+</div>
+
+<!-- ==================== 02 入口与规则 ==================== -->
+<div class="chapter">
+  <div class="ch-title"><h2>02 · 入口与规则</h2><span>给实现看的</span></div>
+  <div class="ch-desc">「我的」页那一行的右侧文案跟着备份状态变；下面几条是行为口径，定了再写代码。</div>
+
+  <div class="sheetwrap">
+    <div class="entrybox">
+      <div class="entrycard">
+        <div class="lbl">从没备份过</div>
+        <div class="mrow">
+          <div class="sico sm" style="--s:#ECE4F7">☁️</div>备份与同步
+          <span class="rt">未开启</span><span class="arrow">›</span>
+        </div>
+      </div>
+      <div class="entrycard">
+        <div class="lbl">自动备份开着</div>
+        <div class="mrow">
+          <div class="sico sm" style="--s:#ECE4F7">☁️</div>备份与同步
+          <span class="rt ok">已开启 · 3 天前</span><span class="arrow">›</span>
+        </div>
+      </div>
+      <div class="entrycard">
+        <div class="lbl">自动备份关了，但有旧备份</div>
+        <div class="mrow">
+          <div class="sico sm" style="--s:#ECE4F7">☁️</div>备份与同步
+          <span class="rt">上次 3 天前</span><span class="arrow">›</span>
+        </div>
+      </div>
+    </div>
+
+    <table class="rules">
+      <tr><th>项目</th><th>口径</th></tr>
+      <tr><td>备份内容</td><td>复用现有 JSON 完整备份：全部账本 + 账户 + 分类 + 账单，和「数据导入导出」同一个格式，两边能互相恢复。</td></tr>
+      <tr><td>文件命名</td><td><code>拾光账本-自动-20261216-2140.json</code> / <code>拾光账本-手动-20261205-0841.json</code>，自动还是手动从文件名就能看出来。</td></tr>
+      <tr><td>存到哪</td><td>系统文件夹选择器选一次、长期记住（SAF，不申请存储权限）。没选过文件夹时，开自动备份或点「立即备份」会先让你选。</td></tr>
+      <tr><td>自动备份时机</td><td>不常驻后台、不耗电：距上次自动备份超过设定间隔后，<b>下次打开 App 时补跑一次</b>。</td></tr>
+      <tr><td>频率档位</td><td>每天 / 每 3 天 / 每周 / 每月，默认每周。改完立即生效，没有「保存」按钮。</td></tr>
+      <tr><td>保留份数</td><td>3 / 5 / 10 份，默认 5。只清最旧的<b>自动</b>备份；手动备份不自动删。</td></tr>
+      <tr><td>立即备份</td><td>任何时候都能点，不受自动备份开关影响；备份中按钮变「正在备份…」，完成 toast「已备份 · 1,284 笔」，列表刷新。</td></tr>
+      <tr><td>恢复</td><td>合并 + 按笔去重，不删现有账单；完成提示「已恢复 1,271 笔，新增 12 笔，跳过 1,259 笔重复」。删除单份备份前二次确认。</td></tr>
+      <tr><td>空状态</td><td>还没有备份时，记录区显示「还没有备份 · 点上面的立即备份，或开启自动备份」，不显示 0 份的列表。</td></tr>
+      <tr><td>同步</td><td>先放占位页，这版不做；「我的」入口文案仍叫「备份与同步」。</td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="foot">
+  <b>拾光账本</b> · 备份与同步原型 · 手帐风格对齐 v2<br>
+  纸底 #FBEFDB ／ 主色珊瑚 #F0837B ／ 开启态薄荷 #4FAE9B ／ 手写体 马善政楷书
+</div>
+
+</body>
+</html>
