@@ -71,7 +71,7 @@ object ScreenAnalyzer {
         }
 
         val ai = runCatching { QuickPrefs.aiNow(ctx) }.getOrNull()
-        val cfg = ai?.let { LlmClient.Cfg(it.baseUrl, it.apiKey, it.model) }
+        val cfg = ai?.let { LlmClient.Cfg(it.baseUrl, it.apiKey, it.model, it.provider) }
         val aiOn = cfg?.ready == true
         val allowVision = ai?.vision == true
 

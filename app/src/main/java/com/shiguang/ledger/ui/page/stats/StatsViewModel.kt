@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.shiguang.ledger.data.ATime
 import com.shiguang.ledger.data.dao.CategoryRank
 import com.shiguang.ledger.data.dao.DayTotal
+import com.shiguang.ledger.data.dao.MonthTotal
 import com.shiguang.ledger.data.dao.RecordItem
 import com.shiguang.ledger.data.repo.LedgerRepository
 import kotlinx.coroutines.flow.SharingStarted
@@ -21,6 +22,8 @@ data class StatsUiState(
     val daysPassed: Int = 1,
     /** 近 7 天支出，最早 → 今天 */
     val week: List<Long> = emptyList(),
+    /** 近 7 天横坐标日期（MM-dd），最早 → 今天 */
+    val weekDates: List<String> = emptyList(),
     val lastWeekTotal: Long = 0L,
     val lastMonthExpense: Long = 0L,
     val maxRecord: Long = 0L,
@@ -28,6 +31,14 @@ data class StatsUiState(
     val topWeekday: String = "",
     val topWeekdayTotal: Long = 0L,
     val recordDays: Int = 0,
+    /** 当月支出按单笔金额排的前 10 笔（同额时更近的在前） */
+    val topRecords: List<RecordItem> = emptyList(),
+    /** 当月支出总笔数，排行标题右侧的「共 N 笔」 */
+    val expenseCount: Int = 0,
+    /** 近 6 个月支出（最早 → 本月） */
+    val months: List<Long> = emptyList(),
+    /** 近 6 个月标签（"7月" … "12月"） */
+    val monthNames: List<String> = emptyList(),
     val loaded: Boolean = false
 ) {
     val topRank: CategoryRank? get() = ranks.firstOrNull()
@@ -44,6 +55,15 @@ data class StatsUiState(
         lastMonthExpense <= 0L || expense == 0L -> 0
         else -> (((expense - lastMonthExpense) * 100) / lastMonthExpense).toInt()
     }
+
+    /** 榜单里的单笔合计 */
+    val topSum: Long get() = topRecords.sumOf { it.amountCents }
+
+    /** 榜单占当月总支出的百分比（整数，向下取整） */
+    val topSharePercent: Int get() = if (expense > 0L) ((topSum * 100) / expense).toInt() else 0
+
+    /** 近 6 个月月均支出 */
+    val sixMonthAvg: Long get() = if (months.isNotEmpty()) months.sum() / months.size else 0L
 }
 
 class StatsViewModel(private val repo: LedgerRepository) : ViewModel() {
@@ -62,6 +82,10 @@ class StatsViewModel(private val repo: LedgerRepository) : ViewModel() {
     private val lastMonthFrom = ATime.startOfDay(today.withDayOfMonth(1).minusMonths(1))
     private val lastMonthTo = ATime.startOfDay(today.withDayOfMonth(1))
 
+    private val firstOfMonth = today.withDayOfMonth(1)
+    private val sixFrom = ATime.startOfDay(firstOfMonth.minusMonths(5))
+    private val sixTo = ATime.startOfDay(firstOfMonth.plusMonths(1))
+
     private val monthFlow = combine(
         repo.observeSummary(monthFrom, monthTo),
         repo.observeExpenseByCategory(monthFrom, monthTo),
@@ -73,9 +97,10 @@ class StatsViewModel(private val repo: LedgerRepository) : ViewModel() {
     private val sideFlow = combine(
         repo.observeDailyExpense(weekFrom, weekTo),
         repo.observeExpenseSum(lastMonthFrom, lastMonthTo),
-        repo.observeExpenseSum(prevWeekFrom, prevWeekTo)
-    ) { daily, lastMonth, prevWeek ->
-        SidePart(fillWeek(daily), lastMonth, prevWeek)
+        repo.observeExpenseSum(prevWeekFrom, prevWeekTo),
+        repo.observeMonthlyExpense(sixFrom, sixTo)
+    ) { daily, lastMonth, prevWeek, monthly ->
+        SidePart(fillWeek(daily), lastMonth, prevWeek, fillMonths(monthly))
     }
 
     val state: StateFlow<StatsUiState> = combine(monthFlow, sideFlow) { m, s ->
@@ -92,6 +117,10 @@ class StatsViewModel(private val repo: LedgerRepository) : ViewModel() {
             monthLabel = ATime.formatMonth(now),
             daysPassed = today.dayOfMonth,
             week = s.week,
+            weekDates = (6 downTo 0).map { back ->
+                val d = today.minusDays(back.toLong())
+                "%02d-%02d".format(d.monthValue, d.dayOfMonth)
+            },
             lastWeekTotal = s.lastWeekTotal,
             lastMonthExpense = s.lastMonthExpense,
             maxRecord = expenseRecords.maxOfOrNull { it.amountCents } ?: 0L,
@@ -99,6 +128,15 @@ class StatsViewModel(private val repo: LedgerRepository) : ViewModel() {
             topWeekday = topWeekdayValue?.let { weekdayName(it.key) } ?: "",
             topWeekdayTotal = topWeekdayValue?.value ?: 0L,
             recordDays = m.records.map { ATime.localDate(it.occurredAt) }.distinct().size,
+            topRecords = expenseRecords
+                .sortedWith(
+                    compareByDescending<RecordItem> { it.amountCents }
+                        .thenByDescending { it.occurredAt }
+                )
+                .take(10),
+            expenseCount = expenseRecords.size,
+            months = s.months,
+            monthNames = (5 downTo 0).map { back -> "${firstOfMonth.minusMonths(back.toLong()).monthValue}月" },
             loaded = true
         )
     }.stateIn(
@@ -112,6 +150,15 @@ class StatsViewModel(private val repo: LedgerRepository) : ViewModel() {
         val map = raw.associate { it.day to it.total }
         return (6 downTo 0).map { back ->
             map[today.minusDays(back.toLong()).toString()] ?: 0L
+        }
+    }
+
+    /** 补齐近 6 个月（没有支出的月份记 0），最早 → 本月 */
+    private fun fillMonths(raw: List<MonthTotal>): List<Long> {
+        val map = raw.associate { it.month to it.total }
+        return (5 downTo 0).map { back ->
+            val d = firstOfMonth.minusMonths(back.toLong())
+            map["%04d-%02d".format(d.year, d.monthValue)] ?: 0L
         }
     }
 
@@ -130,6 +177,7 @@ class StatsViewModel(private val repo: LedgerRepository) : ViewModel() {
     private data class SidePart(
         val week: List<Long>,
         val lastMonthExpense: Long,
-        val lastWeekTotal: Long
+        val lastWeekTotal: Long,
+        val months: List<Long>
     )
 }

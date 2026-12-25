@@ -45,6 +45,12 @@ data class DayTotal(
     val total: Long
 )
 
+/** 某月的支出合计（YYYY-MM），统计页近 6 个月用 */
+data class MonthTotal(
+    val month: String,
+    val total: Long
+)
+
 /**
  * 导出用的一行：分类/账户/账本存名字，导出的文件能直接看懂，也不依赖本机 id。
  * CSV 只用当前账本（ledgerName 用不上），JSON 备份会带上账本名。
@@ -171,6 +177,18 @@ interface RecordDao {
         """
     )
     fun observeDailyExpense(ledgerId: Long, from: Long, to: Long): Flow<List<DayTotal>>
+
+    @Query(
+        """
+        SELECT strftime('%Y-%m', occurredAt / 1000, 'unixepoch', 'localtime') AS month,
+               SUM(amountCents) AS total
+        FROM records
+        WHERE ledgerId = :ledgerId AND type = 0
+          AND occurredAt >= :from AND occurredAt < :to
+        GROUP BY month ORDER BY month
+        """
+    )
+    fun observeMonthlyExpense(ledgerId: Long, from: Long, to: Long): Flow<List<MonthTotal>>
 
     @Query("SELECT COUNT(*) FROM records WHERE ledgerId = :ledgerId")
     fun observeTotalCount(ledgerId: Long): Flow<Int>

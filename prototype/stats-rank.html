@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拾光账本 · 统计页「单笔消费排行」原型</title>
+<style>
+:root{
+  --paper:#FBEFDB;
+  --paper2:#FDF6E8;
+  --paper3:#F7E7CE;
+  --card:#FFFCF4;
+
+  --ink:#54423A;
+  --ink2:#9C8577;
+  --ink3:#C0AE9D;
+
+  --coral:#F0837B;
+  --coral-d:#D9695F;
+  --coral-l:#FFDCD6;
+  --coral-ll:#FFF1EE;
+
+  --mint:#4FAE9B;
+  --mint-d:#3F9587;
+  --mint-l:#D8F0E8;
+  --butter:#E8B45F;
+  --butter-l:#FCEBC8;
+  --sky:#7C9FD1;
+  --sky-l:#E2EBF8;
+  --lilac:#A48BCB;
+  --lilac-l:#ECE4F7;
+
+  --line:#EAD5B8;
+  --line2:#F1E2CC;
+
+  --hand:"STXingkai","华文行楷","Ma Shan Zheng","KaiTi","楷体",serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+body{
+  font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+  color:var(--ink);
+  background:
+    radial-gradient(circle at 8% 4%,#FFF8E9 0,transparent 30%),
+    radial-gradient(circle at 92% 10%,#FDE9E4 0,transparent 28%),
+    radial-gradient(circle at 50% 96%,#FCEFD8 0,transparent 42%),
+    #F4E6D0;
+  padding:44px 26px 80px;
+}
+.hand{font-family:var(--hand);font-weight:400;letter-spacing:1px}
+
+/* ================= 页头 ================= */
+.head{max-width:1240px;margin:0 auto 36px;text-align:center;position:relative}
+.head h1{font-size:42px;line-height:1.15}
+.head .sub{margin-top:10px;font-size:12.5px;color:#A38F7E;letter-spacing:1.6px}
+.head .note{margin:16px auto 0;max-width:700px;font-size:12px;line-height:1.9;color:#8E7767;background:rgba(255,252,244,.72);border:1.4px dashed #E7D2B4;border-radius:16px;padding:13px 18px;text-align:left}
+.head .note b{color:var(--coral-d)}
+.swatch{display:flex;gap:10px;justify-content:center;margin-top:18px}
+.swatch i{width:30px;height:30px;border-radius:52% 48% 46% 54%/50% 46% 54% 50%;border:2.5px solid #FFFCF4;box-shadow:0 3px 9px rgba(170,140,110,.22)}
+
+/* ================= 章节 ================= */
+.chapter{max-width:1240px;margin:0 auto 44px}
+.ch-title{display:flex;align-items:baseline;gap:12px;margin-bottom:6px;justify-content:center}
+.ch-title h2{font-size:26px;font-family:var(--hand);color:#4E3B31;letter-spacing:2px}
+.ch-title span{font-size:11px;color:#B29A86;letter-spacing:2px}
+.ch-desc{text-align:center;font-size:11.5px;color:#A08B7B;line-height:1.9;margin-bottom:24px}
+
+/* ================= 手机框 ================= */
+.board{display:flex;flex-wrap:wrap;gap:36px 26px;justify-content:center;align-items:flex-start}
+.phone{width:330px}
+.phone .cap{text-align:center;margin-top:12px;font-size:10.5px;color:#A08D7E;letter-spacing:.6px;line-height:1.7}
+.phone .cap b{color:var(--coral-d);letter-spacing:1px;margin-right:5px}
+.screen{
+  position:relative;width:330px;height:684px;
+  background:var(--paper);
+  border:6px solid #FFFDF8;
+  border-radius:36px;
+  box-shadow:0 18px 36px rgba(168,138,112,.22),0 3px 8px rgba(168,138,112,.10);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.screen.h1{height:1176px}
+.screen.h2{height:900px}
+.screen::before{
+  content:"";position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:
+    radial-gradient(rgba(168,140,110,.20) .6px,transparent .7px),
+    radial-gradient(rgba(200,175,145,.14) .5px,transparent .6px);
+  background-size:5px 5px,11px 11px;
+  background-position:0 0,3px 4px;
+}
+.statusbar{height:26px;flex:0 0 26px;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-size:9.5px;color:var(--ink2);letter-spacing:.4px;position:relative;z-index:3}
+.statusbar b{font-weight:600;letter-spacing:1px}
+.content{flex:1;overflow:hidden;padding:0 13px;position:relative;z-index:2}
+
+/* ================= 通用元件 ================= */
+.card{
+  background:var(--card);border-radius:15px;padding:10px 11px;position:relative;
+  border:1px solid #F5E4CB;
+  box-shadow:0 4px 13px rgba(190,156,128,.16),0 1px 0 rgba(255,255,255,.9) inset;
+  margin-bottom:9px;
+}
+.dash{height:1px;margin:0;background:repeating-linear-gradient(90deg,var(--line) 0 4px,transparent 4px 8px)}
+
+/* 页头 */
+.sub-hd{height:42px;display:flex;align-items:center;justify-content:space-between;position:relative}
+.sub-hd h2{font-size:19px;color:var(--ink);position:absolute;left:50%;transform:translateX(-50%)}
+.sub-hd .act{font-size:10.5px;color:var(--coral-d);background:var(--coral-l);padding:4px 9px;border-radius:9px;font-weight:600;margin-left:auto}
+
+/* 小标题 */
+.sec-hd{display:flex;align-items:center;justify-content:space-between;margin:11px 2px 5px}
+.sec-hd h3{font-size:15px;font-family:var(--hand);color:#4E3B31;font-weight:400;letter-spacing:1px}
+.sec-hd a{font-size:9.5px;color:var(--ink3);text-decoration:none}
+
+/* 圆环 + 图例 */
+.pie-wrap{display:flex;align-items:center;gap:9px;margin-top:6px}
+.legend{flex:1;display:flex;flex-direction:column;gap:6px}
+.lg{display:flex;align-items:center;gap:5px;font-size:9.5px;color:var(--ink2)}
+.lg i{width:7px;height:7px;border-radius:3px}
+.lg b{margin-left:auto;color:var(--ink);font-size:9.5px}
+
+/* 进度条 */
+.bar{height:6px;border-radius:6px;background:#F3E7D7;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px}
+
+/* 分类排行 */
+.rk{display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.rk:last-child{margin-bottom:0}
+.rk .em{font-size:12px;width:16px;flex:0 0 16px}
+.rk .nm{font-size:9.5px;width:34px;color:var(--ink2)}
+.rk .bar{flex:1}
+.rk .vl{font-size:9.5px;font-weight:700;width:50px;text-align:right;letter-spacing:-.2px}
+
+/* 消费洞察 */
+.insight{font-size:9.5px;line-height:1.95;color:var(--ink2)}
+.insight b{color:var(--coral-d)}
+
+/* 对比条 */
+.cmp{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.cmp:last-child{margin-bottom:0}
+.cmp .cl{font-size:8.5px;color:var(--ink3);width:20px;flex:0 0 20px}
+.cmp .bar{flex:1}
+.cmp b{font-size:9px;width:46px;text-align:right;letter-spacing:-.2px}
+
+/* ================= 单笔消费排行 ================= */
+.rkcard{
+  background:var(--card);border-radius:15px;padding:8px 11px 6px;position:relative;
+  border:1px solid #F5E4CB;
+  box-shadow:0 4px 13px rgba(190,156,128,.16),0 1px 0 rgba(255,255,255,.9) inset;
+}
+.rk-sum{
+  display:flex;align-items:center;justify-content:space-between;
+  background:#FFF9EC;border:1.3px dashed #EEDCC2;border-radius:9px;
+  padding:5px 8px;margin-bottom:4px;font-size:8.5px;color:var(--ink2);
+}
+.rk-sum b{color:var(--coral-d);font-size:10px;margin-left:3px;letter-spacing:-.2px}
+.rk-sum .sep{color:#E0CCB2;margin:0 2px}
+.tr{display:flex;align-items:flex-start;gap:7px;padding:6px 0;border-bottom:1.4px dashed var(--line2)}
+.tr:last-child{border-bottom:none}
+.tr.hi{background:#FFF5F1;margin:0 -5px;padding:6px 5px 6px;border-radius:10px;border-bottom:none}
+.tr.hi + .tr{border-top:none}
+.rkno{
+  width:19px;height:19px;border-radius:50%;display:grid;place-items:center;
+  font-size:9.5px;font-weight:700;flex:0 0 19px;margin-top:1px;
+  background:#F7E7CE;color:#B49C86;
+}
+.rkno.n1{background:linear-gradient(180deg,#F79E95,#E9776D);color:#fff;box-shadow:0 2px 5px rgba(226,118,108,.32)}
+.rkno.n2{background:linear-gradient(180deg,#F2C67C,#E0A84E);color:#fff;box-shadow:0 2px 5px rgba(214,168,88,.30)}
+.rkno.n3{background:linear-gradient(180deg,#7FC9BB,#4FAE9B);color:#fff;box-shadow:0 2px 5px rgba(79,174,155,.30)}
+.trb{flex:1;min-width:0}
+.trtop{display:flex;align-items:baseline;gap:5px}
+.trtop b{font-size:11px;font-weight:600;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trtop .tagm{font-size:7.5px;background:#FFDCD6;color:#D9695F;border-radius:6px;padding:1px 4px;font-weight:600;flex:0 0 auto;letter-spacing:0}
+.trtop i{margin-left:auto;font-style:normal;font-size:11px;font-weight:700;color:var(--ink);letter-spacing:-.2px;flex:0 0 auto;padding-left:5px}
+.trmeta{font-size:8.5px;color:var(--ink3);margin-top:2px}
+.trmeta em{font-style:normal}
+.rk-foot{font-size:8.5px;color:#A08B7B;text-align:center;background:#FFF9EC;border:1.2px dashed #EEDCC2;border-radius:9px;padding:5px 8px;margin-top:3px}
+
+/* ================= 底部 Tab ================= */
+.tabbar{
+  flex:0 0 56px;height:56px;position:relative;z-index:5;
+  background:var(--card);border-radius:24px 24px 0 0;
+  display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:0 4px 6px;
+  box-shadow:0 -5px 16px rgba(198,166,140,.13);
+}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;font-size:9px;color:var(--ink3);padding-top:8px}
+.tab span{font-size:15px;line-height:1;filter:grayscale(.35);opacity:.7}
+.tab.on{color:var(--coral-d);font-weight:600}
+.tab.on span{filter:none;opacity:1}
+
+/* ================= 规则区 ================= */
+.sheetwrap{max-width:1040px;margin:0 auto}
+.varbox{display:flex;gap:26px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.varwrap{width:330px}
+.varwrap .lbl{font-size:10px;color:#A08D7E;letter-spacing:.6px;margin-bottom:8px;text-align:center}
+.varwrap .lbl b{color:var(--coral-d);margin-right:5px}
+
+table.rules{width:100%;margin-top:22px;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;box-shadow:0 5px 14px rgba(190,156,128,.14);font-size:11px}
+table.rules th,table.rules td{padding:9px 13px;text-align:left;border-bottom:1px dashed var(--line2);vertical-align:top;line-height:1.7}
+table.rules th{background:var(--paper);font-size:10px;color:#8A735F;letter-spacing:1px;font-weight:600}
+table.rules tr:last-child td{border-bottom:none}
+table.rules td:first-child{width:96px;color:#8A6F5C;font-weight:600;white-space:nowrap}
+table.rules td code{font-family:ui-monospace,Consolas,monospace;font-size:10px;color:#8A6F5C;background:#FBF0DE;border-radius:4px;padding:1px 4px}
+table.rules td b{color:var(--coral-d)}
+
+.todo{max-width:1040px;margin:20px auto 0;background:#FFFCF4;border:1.4px dashed #E7D2B4;border-radius:16px;padding:14px 18px}
+.todo h4{font-family:var(--hand);font-size:17px;color:#4E3B31;font-weight:400;letter-spacing:1px;margin-bottom:8px}
+.todo ol{padding-left:18px;font-size:11px;line-height:2;color:#8E7767}
+.todo ol b{color:var(--coral-d)}
+
+.foot{max-width:760px;margin:26px auto 0;text-align:center;font-size:11px;line-height:2;color:#A08D7E;border-top:1.4px dashed #E3CDB0;padding-top:20px}
+.foot b{color:#C97A72}
+</style>
+</head>
+<body>
+
+<div class="head">
+  <h1 class="hand">拾光账本 · 单笔消费排行</h1>
+  <div class="sub">统计页新增板块 ／ 当月支出 ／ 按单笔金额排前十</div>
+  <div class="swatch">
+    <i style="background:#FBEFDB"></i><i style="background:#F0837B"></i><i style="background:#4FAE9B"></i>
+    <i style="background:#E8B45F"></i><i style="background:#A48BCB"></i><i style="background:#7C9FD1"></i>
+  </div>
+  <div class="note">
+    在统计页「分类排行」下面、「消费洞察」上面加一张<b>单笔消费排行</b>卡片：把当月支出按<b>单笔金额</b>从高到低排，取前 10 笔。
+    和「分类排行」看钱花在哪一类不同，这里看的是<b>哪几笔花得最狠</b>。规则和两个边界状态见下面。
+  </div>
+</div>
+
+<!-- ==================== 01 统计页 ==================== -->
+<div class="chapter">
+  <div class="ch-title"><h2>01 · 统计页</h2><span>新板块放在哪 · 长什么样</span></div>
+  <div class="ch-desc">左边是完整长页（30 笔支出，排满 10 条）；右边是当月只有 3 笔支出时的样子。</div>
+
+  <div class="board">
+
+    <!-- ---------- 主页面 ---------- -->
+    <figure class="phone">
+      <div class="screen h1">
+        <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+        <div class="content">
+          <div class="sub-hd"><h2 class="hand">统计</h2><span class="act">2026年12月</span></div>
+
+          <div class="pie-wrap">
+            <svg width="108" height="108" viewBox="0 0 112 112">
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#F3E7D7" stroke-width="15"/>
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#F08C86" stroke-width="15"
+                      stroke-dasharray="95.5 155.8" stroke-dashoffset="0" transform="rotate(-90 56 56)"/>
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#EFBE72" stroke-width="15"
+                      stroke-dasharray="42.7 208.6" stroke-dashoffset="-95.5" transform="rotate(-90 56 56)"/>
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#5FBFAE" stroke-width="15"
+                      stroke-dasharray="30.2 221.1" stroke-dashoffset="-138.2" transform="rotate(-90 56 56)"/>
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#A9B8E0" stroke-width="15"
+                      stroke-dasharray="82.9 168.4" stroke-dashoffset="-168.4" transform="rotate(-90 56 56)"/>
+              <text x="56" y="52" text-anchor="middle" font-size="8" fill="#A38F82">本月支出</text>
+              <text x="56" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#5A483E">4,260</text>
+            </svg>
+            <div class="legend">
+              <div class="lg"><i style="background:#F08C86"></i>房租 <b>38%</b></div>
+              <div class="lg"><i style="background:#EFBE72"></i>餐饮 <b>17%</b></div>
+              <div class="lg"><i style="background:#5FBFAE"></i>数码 <b>12%</b></div>
+              <div class="lg"><i style="background:#A9B8E0"></i>其他 <b>33%</b></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:9px;padding:9px 11px 4px">
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink2);margin-bottom:4px">
+              <span>近 7 天支出</span><span style="color:var(--mint)">↓ 比上周节省 12%</span>
+            </div>
+            <svg width="100%" height="60" viewBox="0 0 270 60" preserveAspectRatio="none">
+              <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#F08C86" stop-opacity=".28"/><stop offset="1" stop-color="#F08C86" stop-opacity="0"/>
+              </linearGradient></defs>
+              <polyline points="0,48 45,36 90,42 135,18 180,30 225,12 270,24" fill="none" stroke="#EC7B75" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+              <polygon points="0,48 45,36 90,42 135,18 180,30 225,12 270,24 270,60 0,60" fill="url(#g1)"/>
+              <circle cx="135" cy="18" r="3" fill="#fff" stroke="#EC7B75" stroke-width="2"/>
+              <circle cx="225" cy="12" r="3" fill="#fff" stroke="#EC7B75" stroke-width="2"/>
+            </svg>
+            <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--ink3);padding-bottom:4px">
+              <span>前 6 天</span><span>今天</span>
+            </div>
+          </div>
+
+          <div class="sec-hd"><h3>分类排行</h3><a>共 14 类</a></div>
+          <div class="rk"><span class="em">🏠</span><span class="nm">房租</span><span class="bar"><i style="width:100%;background:#F08C86"></i></span><span class="vl">1,600.00</span></div>
+          <div class="rk"><span class="em">🍜</span><span class="nm">餐饮</span><span class="bar"><i style="width:45%;background:#EFBE72"></i></span><span class="vl">712.00</span></div>
+          <div class="rk"><span class="em">💻</span><span class="nm">数码</span><span class="bar"><i style="width:31%;background:#5FBFAE"></i></span><span class="vl">499.00</span></div>
+          <div class="rk"><span class="em">🥬</span><span class="nm">买菜</span><span class="bar"><i style="width:25%;background:#A9B8E0"></i></span><span class="vl">404.50</span></div>
+
+          <!-- ★ 新板块 -->
+          <div class="sec-hd"><h3>单笔消费排行</h3><a>共 30 笔 ›</a></div>
+          <div class="rkcard">
+            <div class="rk-sum">
+              <span>前 10 笔合计<b>3,673.10</b></span>
+              <span class="sep">｜</span>
+              <span>占本月支出<b>86%</b></span>
+            </div>
+
+            <div class="tr hi">
+              <span class="rkno n1">1</span>
+              <div class="trb">
+                <div class="trtop"><b>房租</b><span class="tagm">最大</span><i>1,600.00</i></div>
+                <div class="trmeta">🏠 房租 · 12-01</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno n2">2</span>
+              <div class="trb">
+                <div class="trtop"><b>京东</b><i>499.00</i></div>
+                <div class="trmeta">💻 数码 · 12-08</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno n3">3</span>
+              <div class="trb">
+                <div class="trtop"><b>赣菜馆</b><i>388.00</i></div>
+                <div class="trmeta">🍜 餐饮 · 12-14</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno">4</span>
+              <div class="trb">
+                <div class="trtop"><b>山姆会员店</b><i>326.50</i></div>
+                <div class="trmeta">🥬 买菜 · 12-05</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno">5</span>
+              <div class="trb">
+                <div class="trtop"><b>中石化</b><i>260.00</i></div>
+                <div class="trmeta">⛽ 加油 · 12-07</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno">6</span>
+              <div class="trb">
+                <div class="trtop"><b>优衣库</b><i>199.00</i></div>
+                <div class="trmeta">👕 服装 · 12-12</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno">7</span>
+              <div class="trb">
+                <div class="trtop"><b>淘宝</b><i>138.00</i></div>
+                <div class="trmeta">☕ 咖啡 · 12-03</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno">8</span>
+              <div class="trb">
+                <div class="trtop"><b>万达影城</b><i>96.00</i></div>
+                <div class="trmeta">🎮 娱乐 · 12-10</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno">9</span>
+              <div class="trb">
+                <div class="trtop"><b>滴滴出行</b><i>88.60</i></div>
+                <div class="trmeta">🚕 打车 · 12-18</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno">10</span>
+              <div class="trb">
+                <div class="trtop"><b>菜市场</b><i>78.00</i></div>
+                <div class="trmeta">🥬 买菜 · 12-17</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:11px">
+            <div style="font-size:10.5px;font-weight:700;margin-bottom:4px">💡 消费洞察</div>
+            <div class="insight">
+              · 最大一类是 🏠 房租，占了 38%<br>
+              · 周二花得最多，共 2,194.90 元<br>
+              · 大额支出 5 笔，最大一笔 1,600.00 元
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink2);margin-bottom:6px">
+              <span>本月 vs 上月</span><span style="color:var(--mint)">支出 ↓ 8%</span>
+            </div>
+            <div class="cmp"><span class="cl">本月</span><span class="bar"><i style="width:92%;background:#F08C86"></i></span><b>4,260.00</b></div>
+            <div class="cmp"><span class="cl">上月</span><span class="bar"><i style="width:100%;background:#E4CFC2"></i></span><b>4,640.00</b></div>
+          </div>
+        </div>
+
+        <div class="tabbar">
+          <div class="tab"><span>🏠</span>首页</div>
+          <div class="tab on"><span>📊</span>统计</div>
+          <div class="tab"><span>📅</span>日历</div>
+          <div class="tab"><span>👤</span>我的</div>
+        </div>
+      </div>
+      <figcaption class="cap"><b>主页面</b>统计页 · 新增「单笔消费排行」</figcaption>
+    </figure>
+
+    <!-- ---------- 少数据 ---------- -->
+    <figure class="phone">
+      <div class="screen h2">
+        <div class="statusbar"><b>9:41</b><span>●●● ⌁ ▮</span></div>
+        <div class="content">
+          <div class="sub-hd"><h2 class="hand">统计</h2><span class="act">2026年12月</span></div>
+
+          <div class="pie-wrap">
+            <svg width="108" height="108" viewBox="0 0 112 112">
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#F3E7D7" stroke-width="15"/>
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#F08C86" stroke-width="15"
+                      stroke-dasharray="103.0 148.3" stroke-dashoffset="0" transform="rotate(-90 56 56)"/>
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#EFBE72" stroke-width="15"
+                      stroke-dasharray="80.4 170.9" stroke-dashoffset="-103.0" transform="rotate(-90 56 56)"/>
+              <circle cx="56" cy="56" r="40" fill="none" stroke="#5FBFAE" stroke-width="15"
+                      stroke-dasharray="67.6 183.7" stroke-dashoffset="-183.4" transform="rotate(-90 56 56)"/>
+              <text x="56" y="52" text-anchor="middle" font-size="8" fill="#A38F82">本月支出</text>
+              <text x="56" y="68" text-anchor="middle" font-size="14" font-weight="700" fill="#5A483E">1,213</text>
+            </svg>
+            <div class="legend">
+              <div class="lg"><i style="background:#F08C86"></i>数码 <b>41%</b></div>
+              <div class="lg"><i style="background:#EFBE72"></i>餐饮 <b>32%</b></div>
+              <div class="lg"><i style="background:#5FBFAE"></i>买菜 <b>27%</b></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:9px;padding:9px 11px 4px">
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink2);margin-bottom:4px">
+              <span>近 7 天支出</span><span style="color:var(--mint)">↓ 比上周节省 41%</span>
+            </div>
+            <svg width="100%" height="60" viewBox="0 0 270 60" preserveAspectRatio="none">
+              <defs><linearGradient id="g2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#F08C86" stop-opacity=".28"/><stop offset="1" stop-color="#F08C86" stop-opacity="0"/>
+              </linearGradient></defs>
+              <polyline points="0,46 45,50 90,30 135,16 180,44 225,40 270,36" fill="none" stroke="#EC7B75" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+              <polygon points="0,46 45,50 90,30 135,16 180,44 225,40 270,36 270,60 0,60" fill="url(#g2)"/>
+              <circle cx="135" cy="16" r="3" fill="#fff" stroke="#EC7B75" stroke-width="2"/>
+            </svg>
+            <div style="display:flex;justify-content:space-between;font-size:8px;color:var(--ink3);padding-bottom:4px">
+              <span>前 6 天</span><span>今天</span>
+            </div>
+          </div>
+
+          <div class="sec-hd"><h3>分类排行</h3><a>共 3 类</a></div>
+          <div class="rk"><span class="em">💻</span><span class="nm">数码</span><span class="bar"><i style="width:100%;background:#F08C86"></i></span><span class="vl">499.00</span></div>
+          <div class="rk"><span class="em">🍜</span><span class="nm">餐饮</span><span class="bar"><i style="width:78%;background:#EFBE72"></i></span><span class="vl">388.00</span></div>
+          <div class="rk"><span class="em">🥬</span><span class="nm">买菜</span><span class="bar"><i style="width:65%;background:#5FBFAE"></i></span><span class="vl">326.50</span></div>
+
+          <!-- ★ 新板块 · 不足 10 笔 -->
+          <div class="sec-hd"><h3>单笔消费排行</h3><a>共 3 笔 ›</a></div>
+          <div class="rkcard">
+            <div class="rk-sum">
+              <span>全部 3 笔合计<b>1,213.50</b></span>
+              <span class="sep">｜</span>
+              <span>占本月支出<b>100%</b></span>
+            </div>
+            <div class="tr hi">
+              <span class="rkno n1">1</span>
+              <div class="trb">
+                <div class="trtop"><b>京东</b><span class="tagm">最大</span><i>499.00</i></div>
+                <div class="trmeta">💻 数码 · 12-08</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno n2">2</span>
+              <div class="trb">
+                <div class="trtop"><b>赣菜馆</b><i>388.00</i></div>
+                <div class="trmeta">🍜 餐饮 · 12-14</div>
+              </div>
+            </div>
+            <div class="tr">
+              <span class="rkno n3">3</span>
+              <div class="trb">
+                <div class="trtop"><b>山姆会员店</b><i>326.50</i></div>
+                <div class="trmeta">🥬 买菜 · 12-05</div>
+              </div>
+            </div>
+            <div class="rk-foot">本月只有 3 笔支出，有几笔排几笔</div>
+          </div>
+
+          <div class="card" style="margin-top:11px">
+            <div style="font-size:10.5px;font-weight:700;margin-bottom:4px">💡 消费洞察</div>
+            <div class="insight">
+              · 最大一类是 💻 数码，占了 41%<br>
+              · 周二花得最多，共 499.00 元<br>
+              · 大额支出 2 笔，最大一笔 499.00 元
+            </div>
+          </div>
+
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink2);margin-bottom:6px">
+              <span>本月 vs 上月</span><span style="color:var(--mint)">支出 ↓ 57%</span>
+            </div>
+            <div class="cmp"><span class="cl">本月</span><span class="bar"><i style="width:43%;background:#F08C86"></i></span><b>1,213.50</b></div>
+            <div class="cmp"><span class="cl">上月</span><span class="bar"><i style="width:100%;background:#E4CFC2"></i></span><b>2,800.00</b></div>
+          </div>
+        </div>
+
+        <div class="tabbar">
+          <div class="tab"><span>🏠</span>首页</div>
+          <div class="tab on"><span>📊</span>统计</div>
+          <div class="tab"><span>📅</span>日历</div>
+          <div class="tab"><span>👤</span>我的</div>
+        </div>
+      </div>
+      <figcaption class="cap"><b>少数据</b>当月只有 3 笔 · 有几笔排几笔</figcaption>
+    </figure>
+
+  </div>
+</div>
+
+<!-- ==================== 02 细节与规则 ==================== -->
+<div class="chapter">
+  <div class="ch-title"><h2>02 · 细节与口径</h2><span>给实现看的</span></div>
+  <div class="ch-desc">「隐藏金额」开着时的样子，以及这张卡片的取值口径。</div>
+
+  <div class="varbox">
+    <div class="varwrap">
+      <div class="lbl"><b>变体</b>隐藏金额开启时</div>
+      <div class="rkcard">
+        <div class="rk-sum">
+          <span>前 10 笔合计<b>****</b></span>
+          <span class="sep">｜</span>
+          <span>占本月支出<b>86%</b></span>
+        </div>
+        <div class="tr hi">
+          <span class="rkno n1">1</span>
+          <div class="trb">
+            <div class="trtop"><b>房租</b><span class="tagm">最大</span><i>****</i></div>
+            <div class="trmeta">🏠 房租 · 12-01</div>
+          </div>
+        </div>
+        <div class="tr">
+          <span class="rkno n2">2</span>
+          <div class="trb">
+            <div class="trtop"><b>京东</b><i>****</i></div>
+            <div class="trmeta">💻 数码 · 12-08</div>
+          </div>
+        </div>
+        <div class="tr">
+          <span class="rkno n3">3</span>
+          <div class="trb">
+            <div class="trtop"><b>赣菜馆</b><i>****</i></div>
+            <div class="trmeta">🍜 餐饮 · 12-14</div>
+          </div>
+        </div>
+        <div class="tr">
+          <span class="rkno">4</span>
+          <div class="trb">
+            <div class="trtop"><b>山姆会员店</b><i>****</i></div>
+            <div class="trmeta">🥬 买菜 · 12-05</div>
+          </div>
+        </div>
+        <div class="tr">
+          <span class="rkno">5</span>
+          <div class="trb">
+            <div class="trtop"><b>中石化</b><i>****</i></div>
+            <div class="trmeta">⛽ 加油 · 12-07</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sheetwrap">
+    <table class="rules">
+      <tr><th>项目</th><th>口径</th></tr>
+      <tr><td>数据范围</td><td>当前账本、当月的<b>支出</b>（<code>type = 支出</code>，按 <code>occurredAt</code> 归自然月）；不含收入、不跨月、不含已删记录。</td></tr>
+      <tr><td>排序</td><td>单笔金额从高到低；金额相同按时间倒序（更近的在前）。</td></tr>
+      <tr><td>条数</td><td>取前 10 笔。当月不足 10 笔时有几笔排几笔，卡片底部补一句「本月只有 N 笔支出，有几笔排几笔」；汇总行的「前 10 笔合计」改成「全部 N 笔合计」。</td></tr>
+      <tr><td>每行内容</td><td>名次 + 标题（沿用 <code>recordTitle</code>：商户 &gt; 备注 &gt; 分类名）+ 副行「分类 emoji 分类名 · MM-dd」+ 右侧金额。日期不跨年只显示月-日。</td></tr>
+      <tr><td>名次标</td><td>1 珊瑚 / 2 奶油黄 / 3 薄荷（白字圆标），4–10 米色素标；第 1 名整行浅珊瑚底 + 标题旁「最大」小签。</td></tr>
+      <tr><td>汇总行</td><td>卡片顶部一行：「前 10 笔合计 ¥X ｜ 占本月支出 N%」。分母是当月总支出，跟圆环中间的数字一致。</td></tr>
+      <tr><td>位置</td><td>放在「分类排行」下面、「消费洞察」上面，沿用统计页现有 <code>SectionTitle</code>，右侧写「共 N 笔」。</td></tr>
+      <tr><td>隐藏金额</td><td>跟其他页面一致：金额与合计显示 <code>****</code>，名次、标题、日期照常显示。</td></tr>
+      <tr><td>空状态</td><td>当月没有支出时，统计页整体已经显示「这个月还没有支出」，这块不出现，不做单独空态。</td></tr>
+      <tr><td>刷新</td><td>跟着统计页现有的按月 flow 走，切月份 / 记账 / 删记录后自动重排，不单独缓存。</td></tr>
+      <tr><td>性能</td><td>单月记录量小，直接在 ViewModel 里对当月支出列表排一次序即可，不需要加数据库查询。</td></tr>
+      <tr><td>不做</td><td>收入排行、跨月对比、单笔占分类比例、点行跳转（这版先只读）。</td></tr>
+    </table>
+  </div>
+
+  <div class="todo">
+    <h4>三件想请大哥拍板的事</h4>
+    <ol>
+      <li><b>位置</b>：放「分类排行」下面、「消费洞察」上面，顺手吗？还是想挪到页面最底（消费洞察之后）。</li>
+      <li><b>每行标题</b>：沿用现在的「商户 &gt; 备注 &gt; 分类名」，所以 12-14 那笔显示「赣菜馆」；要不要改成<b>备注优先</b>，显示「聚餐」？</li>
+      <li><b>点击</b>：这版先只读不跳。要不要做成点一行跳到账单页定位到那一笔？</li>
+    </ol>
+  </div>
+</div>
+
+<div class="foot">
+  <b>拾光账本</b> · 单笔消费排行原型 · 手帐风格对齐 v2<br>
+  纸底 #FBEFDB ／ 主色珊瑚 #F0837B ／ 名次色 珊瑚·奶油黄·薄荷 ／ 手写体 华文行楷
+</div>
+
+</body>
+</html>

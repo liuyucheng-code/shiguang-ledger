@@ -50,9 +50,12 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -899,6 +902,79 @@ fun SmoothAreaChart(
             val last = points.last()
             drawCircle(color = CardPaper, radius = 3.dp.toPx(), center = last)
             drawCircle(color = color, radius = 3.dp.toPx(), center = last, style = Stroke(2.dp.toPx()))
+        }
+    }
+}
+
+/**
+ * 折线图（2.2.1 统计页「近 7 天支出」用；2.2.2 每个点上方标注金额）。
+ * 直线段连接相邻点，不做平滑拟合；每个点画小圆点，最后一个点空心高亮。
+ * 点位按等宽槽居中排布，和下方按槽居中的日期一一对齐。
+ */
+@Composable
+fun LineChart(
+    values: List<Float>,
+    modifier: Modifier = Modifier,
+    color: Color = Coral,
+    highlightLast: Boolean = true,
+    labels: List<String> = emptyList(),
+    labelColor: Color = Ink2,
+    highlightLabelColor: Color = CoralDeep
+) {
+    val measurer = rememberTextMeasurer()
+    Canvas(modifier = modifier) {
+        if (values.size < 2) return@Canvas
+        val maxV = values.max().coerceAtLeast(0.0001f)
+        val hasLabels = labels.size == values.size
+        val slotW = size.width / values.size
+        val topPad = if (hasLabels) 16.dp.toPx() else 6.dp.toPx()
+        val bottomPad = 4.dp.toPx()
+        val usable = (size.height - topPad - bottomPad).coerceAtLeast(1f)
+
+        val points = values.mapIndexed { i, v ->
+            Offset(slotW * (i + 0.5f), topPad + usable - (v / maxV) * usable)
+        }
+
+        val line = Path().apply {
+            moveTo(points.first().x, points.first().y)
+            for (i in 1 until points.size) lineTo(points[i].x, points[i].y)
+        }
+        drawPath(
+            path = line,
+            color = color,
+            style = Stroke(
+                width = 2.2.dp.toPx(),
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+
+        points.forEachIndexed { i, p ->
+            if (i == points.lastIndex && highlightLast) {
+                drawCircle(color = CardPaper, radius = 3.5.dp.toPx(), center = p)
+                drawCircle(color = color, radius = 3.5.dp.toPx(), center = p, style = Stroke(2.dp.toPx()))
+            } else {
+                drawCircle(color = CardPaper, radius = 2.4.dp.toPx(), center = p)
+                drawCircle(color = color, radius = 2.4.dp.toPx(), center = p)
+            }
+        }
+
+        if (hasLabels) {
+            points.forEachIndexed { i, p ->
+                val isLast = i == points.lastIndex
+                val layout = measurer.measure(
+                    labels[i],
+                    style = TextStyle(
+                        fontSize = 8.sp,
+                        color = if (isLast && highlightLast) highlightLabelColor else labelColor,
+                        fontWeight = if (isLast && highlightLast) FontWeight.Bold else FontWeight.Medium
+                    )
+                )
+                val x = (p.x - layout.size.width / 2f)
+                    .coerceIn(0f, (size.width - layout.size.width).coerceAtLeast(0f))
+                val y = (p.y - 3.dp.toPx() - layout.size.height).coerceAtLeast(0f)
+                drawText(layout, topLeft = Offset(x, y))
+            }
         }
     }
 }

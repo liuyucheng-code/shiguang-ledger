@@ -58,6 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.shiguang.ledger.data.prefs.QuickPrefs
+import com.shiguang.ledger.ocr.AiProvider
+import com.shiguang.ledger.ocr.AiProviders
+import com.shiguang.ledger.ocr.BalanceKind
 import com.shiguang.ledger.ocr.LlmClient
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -151,6 +154,7 @@ class QuickSettingsActivity : ComponentActivity() {
                 onAiBase = { v -> scope.launch { QuickPrefs.setAiBase(this@QuickSettingsActivity, v) } },
                 onAiModel = { v -> scope.launch { QuickPrefs.setAiModel(this@QuickSettingsActivity, v) } },
                 onAiVision = { v -> scope.launch { QuickPrefs.setAiVision(this@QuickSettingsActivity, v) } },
+                onAiProvider = { id -> scope.launch { QuickPrefs.setAiProvider(this@QuickSettingsActivity, id) } },
                 onTestAi = { c ->
                     scope.launch {
                         toast("测试中，请稍等…")
@@ -236,6 +240,7 @@ private fun QuickSettingsScreen(
     onAiBase: (String) -> Unit,
     onAiModel: (String) -> Unit,
     onAiVision: (Boolean) -> Unit,
+    onAiProvider: (String) -> Unit,
     onTestAi: (com.shiguang.ledger.ocr.LlmClient.Cfg) -> Unit,
     onJumpOverlay: () -> Unit,
     onJumpAccessibility: () -> Unit,
@@ -330,6 +335,7 @@ private fun QuickSettingsScreen(
         val keyShown = keyEdit ?: ai.apiKey
         val modelShown = modelEdit ?: ai.model
         val baseShown = baseEdit ?: ai.baseUrl
+        val provider = AiProviders.byId(ai.provider)
 
         PaperCard(
             corner = 16.dp,
@@ -342,7 +348,7 @@ private fun QuickSettingsScreen(
                 DashedLight()
                 Column(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
                     Text(
-                        "识别默认走 AI：商户、商品备注、支付方式和分类都由模型判断。没填 Key、断网或超时会自动退回本地规则。Key 只存在这台手机上。",
+                        "识别默认走 AI：商户、商品备注、支付方式和分类都由模型判断。没填 Key、断网或超时会自动退回本地规则。Key 只存在这台手机上。默认 DeepSeek，也可以换通义千问、Kimi、智谱 GLM、硅基流动；换厂商要换成对应平台的 Key。",
                         style = TextStyle(fontSize = 9.sp, lineHeight = 15.sp, color = Ink3)
                     )
                     if (ai.apiKey.isBlank()) {
@@ -360,16 +366,73 @@ private fun QuickSettingsScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
-                    AiField("API Key", keyShown, "sk-… 粘进来就行", password = true) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("模型厂商", style = TextStyle(fontSize = 9.sp, color = Ink3))
+                    Spacer(Modifier.height(4.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AiProviders.all.chunked(3).forEach { row ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                row.forEach { item ->
+                                    AiChip(
+                                        text = item.name,
+                                        selected = item.id == provider.id,
+                                        onClick = {
+                                            // 换厂商后清掉手动输入，直接显示新厂商的默认地址和模型
+                                            modelEdit = null
+                                            baseEdit = null
+                                            onAiProvider(item.id)
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    AiField("API Key", keyShown, provider.keyHint, password = true) {
                         keyEdit = it
                         onAiKey(it)
                     }
-                    AiField("模型", modelShown, "deepseek-flash") {
+                    AiField("模型", modelShown, provider.defaultModel.ifBlank { "模型名称" }) {
                         modelEdit = it
                         onAiModel(it)
                     }
-                    AiField("接口地址", baseShown, "https://api.deepseek.com") {
+                    if (provider.models.isNotEmpty()) {
+                        Spacer(Modifier.height(2.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            provider.models.chunked(2).forEach { row ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    row.forEach { m ->
+                                        AiChip(
+                                            text = m,
+                                            selected = modelShown == m,
+                                            small = true,
+                                            onClick = {
+                                                modelEdit = null
+                                                onAiModel(m)
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            provider.visionNote,
+                            style = TextStyle(fontSize = 8.5.sp, color = Ink3)
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    AiField("接口地址", baseShown, provider.baseUrl.ifBlank { "https://…/v1" }) {
                         baseEdit = it
                         onAiBase(it)
                     }
@@ -401,9 +464,10 @@ private fun QuickSettingsScreen(
                                 if (keyShown.isBlank()) return@tapable
                                 onTestAi(
                                     com.shiguang.ledger.ocr.LlmClient.Cfg(
-                                        baseUrl = baseShown.ifBlank { "https://api.deepseek.com" },
+                                        baseUrl = baseShown.ifBlank { provider.baseUrl },
                                         apiKey = keyShown,
-                                        model = modelShown.ifBlank { "deepseek-flash" }
+                                        model = modelShown.ifBlank { provider.defaultModel },
+                                        provider = provider.id
                                     )
                                 )
                             },
@@ -421,7 +485,8 @@ private fun QuickSettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     AiBalanceBlock(
                         apiKey = keyShown,
-                        baseUrl = baseShown.ifBlank { "https://api.deepseek.com" }
+                        baseUrl = baseShown.ifBlank { provider.baseUrl },
+                        provider = provider
                     )
                     Spacer(Modifier.height(6.dp))
                 }
@@ -705,6 +770,41 @@ private fun DashedLight() {
     )
 }
 
+/** 厂商 / 模型选择用的小圆角片 */
+@Composable
+private fun AiChip(
+    text: String,
+    selected: Boolean,
+    small: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(if (small) 26.dp else 30.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(if (selected) PinkBg else Color(0xFFFFFDF8))
+            .border(
+                1.dp,
+                if (selected) Coral else Line.copy(alpha = 0.8f),
+                RoundedCornerShape(9.dp)
+            )
+            .tapable { onClick() }
+            .padding(horizontal = 6.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text,
+            style = TextStyle(
+                fontSize = if (small) 8.5.sp else 10.sp,
+                color = if (selected) CoralDeep else Ink2,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            ),
+            maxLines = 1
+        )
+    }
+}
+
 /** 手帐风的输入框：一行标签 + 一个圆角纸片 */
 @Composable
 private fun AiField(
@@ -749,18 +849,37 @@ private fun AiField(
     }
 }
 
-/** AI 配置里的余额块：查看 / 刷新实时余额（GET {baseUrl}/user/balance） */
+/** AI 配置里的余额块：按厂商查 / 刷新实时余额；没有公开接口的厂商只显示一句说明 */
 @Composable
-private fun AiBalanceBlock(apiKey: String, baseUrl: String) {
+private fun AiBalanceBlock(apiKey: String, baseUrl: String, provider: AiProvider) {
     val scope = rememberCoroutineScope()
     var loading by remember { mutableStateOf(false) }
     var balance by remember { mutableStateOf<LlmClient.BalanceOut?>(null) }
     var updatedAt by remember { mutableStateOf("") }
 
-    // Key / 接口地址改了，旧余额就不再可信，先清掉
-    LaunchedEffect(apiKey, baseUrl) {
+    // Key / 接口地址 / 厂商改了，旧余额就不再可信，先清掉
+    LaunchedEffect(apiKey, baseUrl, provider.id) {
         balance = null
         updatedAt = ""
+    }
+
+    if (provider.balance == BalanceKind.NONE) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(11.dp))
+                .background(Color(0xFFFFFDF8))
+                .border(1.dp, Line.copy(alpha = 0.8f), RoundedCornerShape(11.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+        ) {
+            Text("模型账户余额", style = TextStyle(fontSize = 9.sp, color = Ink3))
+            Spacer(Modifier.height(3.dp))
+            Text(
+                "${provider.name}没有公开的余额查询接口，请到官网控制台查看",
+                style = TextStyle(fontSize = 10.sp, lineHeight = 14.sp, color = Ink2)
+            )
+        }
+        return
     }
 
     val keyOk = apiKey.isNotBlank()
@@ -772,7 +891,8 @@ private fun AiBalanceBlock(apiKey: String, baseUrl: String) {
                     LlmClient.Cfg(
                         baseUrl = baseUrl,
                         apiKey = apiKey.trim(),
-                        model = ""
+                        model = "",
+                        provider = provider.id
                     )
                 )
                 balance = out

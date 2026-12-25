@@ -13,6 +13,7 @@ import com.shiguang.ledger.data.dao.CategoryRank
 import com.shiguang.ledger.data.dao.CategoryStat
 import com.shiguang.ledger.data.dao.DayTotal
 import com.shiguang.ledger.data.dao.LedgerStat
+import com.shiguang.ledger.data.dao.MonthTotal
 import com.shiguang.ledger.data.dao.RangeSummary
 import com.shiguang.ledger.data.dao.RecordItem
 import com.shiguang.ledger.data.entity.AccountEntity
@@ -190,6 +191,9 @@ class LedgerRepository(
 
     fun observeDailyExpense(from: Long, to: Long): Flow<List<DayTotal>> =
         ledgerIdFlow.flatMapLatest { recordDao.observeDailyExpense(it, from, to) }
+
+    fun observeMonthlyExpense(from: Long, to: Long): Flow<List<MonthTotal>> =
+        ledgerIdFlow.flatMapLatest { recordDao.observeMonthlyExpense(it, from, to) }
 
     fun observeTotalCount(): Flow<Int> =
         ledgerIdFlow.flatMapLatest { recordDao.observeTotalCount(it) }

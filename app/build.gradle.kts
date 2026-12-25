@@ -13,8 +13,8 @@ android {
         applicationId = "com.shiguang.ledger"
         minSdk = 26
         targetSdk = 34
-        versionCode = 16
-        versionName = "2.1.0"
+        versionCode = 21
+        versionName = "2.4.0"
         vectorDrawables { useSupportLibrary = true }
     }
 

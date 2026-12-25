@@ -2,15 +2,16 @@
 
 随手记账的安卓 app。清新手帐风，数据全部存在本机。
 
-当前进度：**2.1.0** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
+当前进度：**2.4.0** —— M1 的骨架、Room、手动记账、首页、账单、统计、日历，加上 **一键记账**（悬浮球 + 截屏识别）、
 **AI 识别**、**账户管理 / 分类管理 / 账单导入导出**、**多账本**、**设置页**（字号、周起始日、隐藏金额、隐私说明 / 开源许可 / 意见反馈）、
-**备份与同步**（本地自动备份：开关 + 频率 + 保留份数 + 一键恢复，云同步页签先占位），
+**备份与同步**（本地自动备份：开关 + 频率 + 保留份数 + 一键恢复，云同步页签先占位）、
+**单笔消费排行**（统计页当月单笔支出前十），
 以及 **手帐视觉体系**（奶油纸、胶带贴纸、账单按天分卡）。
-1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复，1.10.0 上多账本和 Room 真实迁移，2.0.x 上设置页（详见对应小节）。
+1.9.1 修的是悬浮球转屏位置错乱，1.9.2 补了 AI 余额查询和日历跨天修复，1.10.0 上多账本和 Room 真实迁移，2.0.x 上设置页，2.1.0 上备份与同步（详见对应小节）。
 
 ## 界面
 
-2.1.0 实机截图（模拟器 1080×2400，演示数据）：
+2.3.0 实机截图（模拟器 1080×2400，演示数据；统计页含带金额的近 7 天折线图、单笔消费排行与最近 6 个月支出）：
 
 <table>
 <tr>
@@ -28,11 +29,13 @@
 </table>
 
 <details>
-<summary>原型设计稿（手帐风 12 屏 + 备份与同步专稿）</summary>
+<summary>原型设计稿（手帐风 12 屏 + 备份与同步专稿 + 单笔消费排行专稿）</summary>
 
 ![原型总览](prototype/overview.png)
 
 ![备份与同步原型](prototype/backup.png)
+
+![单笔消费排行原型](prototype/stats-rank.png)
 
 </details>
 
@@ -41,7 +44,7 @@
 ```bash
 # 需要 JDK 17 和 Android SDK（compileSdk 34）
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/release/shiguang-v2.1.0-release.apk
+adb install -r app/build/outputs/apk/release/shiguang-v2.4.0-release.apk
 ```
 
 debug 默认只打 `arm64-v8a`（约 30MB）；要在 x86_64 模拟器上跑，用 `./gradlew assembleDebug -PwithEmulator=true`（约 60MB）。
@@ -179,14 +182,16 @@ app/src/main/java/com/shiguang/ledger
 VectorDrawable + 品牌色 tint），不再是 💚💙 这种看不懂的 emoji；其余账户继续用 emoji。
 `ui/component/PayBadge.kt` 统一渲染，一键记账、记一笔的账户行与选择弹窗共用。
 
-**配置**（设置页 → 一键记账 → AI 识别）：开关、API Key、模型、接口地址、是否允许上传截图、测试连接。
-默认指向 DeepSeek（`https://api.deepseek.com` + `deepseek-flash`，文本与视觉一个 Key 走两条路）。
+**配置**（设置页 → 一键记账 → AI 识别）：开关、模型厂商、API Key、模型、接口地址、是否允许上传截图、测试连接。
+默认指向 DeepSeek（`https://api.deepseek.com` + `deepseek-flash`，文本与视觉一个 Key 走两条路），
+2.4.0 起可切换通义千问 / Kimi / 智谱 GLM / 硅基流动 / 自定义，见「多模型厂商接入（2.4.0）」。
 没填 Key 时设置页会挂一条黄条提示，点球时 toast 一句「这次先用本地识别」，不影响记账。
 
 **实现要点**
 
 - `ocr/LlmClient.kt`：HttpURLConnection + org.json，不引 OkHttp/Retrofit。走 `response_format={"type":"json_object"}`，
-  prompt 里带 `json` 字样和样例（DeepSeek 的硬性要求）。JSON 模式下模型可能返回一串空格，按失败处理并回退。
+  prompt 里带 `json` 字样和样例（DeepSeek 的硬性要求）；2.4.0 起厂商不认 `response_format` / `temperature`
+  返回 400/422 时会自动去掉这两个字段重试一次。JSON 模式下模型可能返回一串空格，按失败处理并回退。
 - `ocr/AiRecognizer.kt`：提示词（含 note / pay 字段规则）、图片压缩、结果解析（金额可能是字符串、类型可能是中文）、
   `combine`（文本+视觉互补）、`merge`（与本地结果合并）。分类白名单取 `SeedData`，不在名单里的丢弃。
 - 超时：截图 2.5s / 文本 9s / 视觉 14s / 整轮 30s。
@@ -466,11 +471,77 @@ ViewModel 会跨 Tab、跨后台存活，App 前一天打开过、第二天回�
 
 **验证**（模拟器 x86_64 实测）：进入页面显示空状态与「未开启」；点「立即备份」先弹文件夹选择器，选 `Documents/拾光账本备份` 并允许访问后写入 `拾光账本-手动-20261219-2329.json`，toast「已备份 · 4 笔」，统计条、记录列表刷新；开自动备份后频率可选、下次日期按「开启时间 + 间隔」计算，切「每天」后变 12 月 20 日（周日）；关掉开关后频率置灰、文案变「关闭中 · 只能手动备份」，「我的」入口变「上次 刚刚 ›」；把模拟器时间拨后一天回到前台，toast「已自动备份 · 4 笔」并多出 `自动` 文件，列表自动刷新；保留份数设 3 后再攒自动备份，最旧的自动份被删、手动份保留；恢复弹窗点「合并恢复」toast「已恢复 3 笔，新增 1 笔，跳过 2 笔重复，新建 1 个分类」；删除单份备份二次确认后文件消失、回到空状态；同步页签占位与「← 先用本地备份」正常。release 包 `shiguang-v2.1.0-release.apk`（33MB，arm64-v8a + armeabi-v7a，versionCode 16）构建通过。
 
+## 单笔消费排行（2.2.0）
+
+统计页在「分类排行」下面、「消费洞察」上面新增一块 **单笔消费排行**：把当月支出按单笔金额从高到低排，取前 10 笔。
+
+- **数据**：`StatsViewModel` 直接复用当月 `observeBetween(monthFrom, monthTo)` 的流水，过滤 `type = 支出` 后按 `amountCents` 降序、同额按 `occurredAt` 降序取前 10；不新增数据库查询，记账 / 删记录 / 切账本跟着现有 flow 自动重排。
+- **汇总条**：卡片顶部虚线框「前 10 笔合计 X ｜ 占本月支出 N%」，分母跟圆环中间的当月支出同一个数；当月不足 10 笔时改成「全部 N 笔合计」，卡片底部补一句「本月只有 N 笔支出，有几笔排几笔」。
+- **每行**：名次圆标（1 珊瑚 / 2 奶油黄 / 3 薄荷渐变白字，4–10 米色素标）+ 标题（沿用 `recordTitle`：商户 > 备注 > 分类名）+ 副行「emoji 分类 · MM-dd」+ 右侧金额；第 1 名整行浅珊瑚底 +「最大」小签，其余行之间画虚线（第 1 名下面不画）。
+- **标题右侧**：沿用 `SectionTitle`，写「共 N 笔」（当月支出总笔数）。
+- **隐藏金额**：这一块的金额与合计显示 `****`，名次 / 标题 / 日期照常。统计页其余板块（圆环中心、分类排行等）暂未接隐藏金额，仍是原行为。
+- **空状态**：当月没有支出时沿用统计页整页的「这个月还没有支出」，这块不出现，不做单独空态。
+- **只读**：点行不跳转（这版不做）。
+
+**2.2.1 调整**
+
+- **位置**：单笔消费排行挪到「分类排行」上面（现在顺序：圆环 → 近 7 天 → 单笔消费排行 → 分类排行 → 消费洞察）。
+- **前三名底色**：第 1 / 2 / 3 名整行都加浅色底，跟名次圆标同色系（珊瑚 `#FFF1EE` / 奶油黄 `#FFF5E3` / 薄荷 `#EAF6F2`）；卡片横向内边距改为 0 由行自己控制，色块从 6dp 起铺、文字仍从 11dp 起，比普通行宽 5dp，前三名之间留 3dp 缝。
+- **近 7 天支出**：改成折线图（`Components.kt` 新增 `LineChart`，直线段 + 每个点小圆点 + 今天空心高亮，不再用平滑曲线和渐变填充）；横坐标从「前 6 天 / 今天」改成具体日期 `MM-dd`（`StatsUiState.weekDates`，最早 → 今天 7 个，今天加粗）。
+
+**新增 / 改动文件**
+
+- 改动：`ui/page/stats/StatsViewModel.kt`（`topRecords` / `expenseCount` / `topSum` / `topSharePercent` / `weekDates`）、`ui/page/stats/StatsScreen.kt`（板块 + `TopSpendCard` / `TopSpendRow` / `RankBadge` / 虚线圆角边框 / 折线图与日期轴）、`ui/component/Components.kt`（新增 `LineChart`）、`app/build.gradle.kts`（2.2.1 / versionCode 18）、`docs/screenshots/stats.png`
+- 原型：`prototype/stats-rank.html`、`prototype/stats-rank.png`（2.2.0 原型；2.2.1 的调整以上表为准）
+
+**验证**（模拟器 x86_64 实测）：38 笔支出 + 1 笔工资的演示数据下，榜单从 1,600.00 房租、499.00 京东、388.00 赣菜馆一路排到第 10 名 78.00 菜市场，汇总「前 10 笔合计 3,673.10 ｜ 占本月支出 81%」，收入不进榜；前三名色块宽于普通行且同色系；近 7 天折线图横坐标显示 12-19 至 12-25，今天加粗；开隐藏金额后金额与合计变 `****`；把数据改成 3 笔后汇总变「全部 3 笔合计」并出现底部提示；release 包 `shiguang-v2.2.1-release.apk`（33MB，versionCode 18）构建通过。
+
+**2.2.2 调整**
+
+- **折线图标金额**：近 7 天每个点正上方标当天支出，8sp 小字（今天用珊瑚色加粗，其余墨色），整数不带小数、非整数最多两位并去末尾 0（`78` / `50.5` / `52.9`）。
+- **对齐**：`LineChart` 点位改为等宽槽居中排布（`slotW = width / 7`，点在第 i 槽中心），横坐标日期行同步改成 7 等分居中，金额、圆点、日期上下对齐；图表高度 66dp → 80dp，顶部留 16dp 给金额标签。
+- **隐藏金额**：开了隐藏金额时 7 个标签显示 `****`。
+- 改动：`ui/component/Components.kt`（`LineChart` 新增 `labels` / `labelColor` / `highlightLabelColor`，用 `TextMeasurer` 画文字）、`ui/page/stats/StatsScreen.kt`（`weekLabel`、日期行等分居中、图高 80dp）、`app/build.gradle.kts`（2.2.2 / versionCode 19）、`docs/screenshots/stats.png`。
+
+**验证**（模拟器 x86_64 实测）：演示数据下 7 个点依次标出 78、26、50.5、42、26、65、52.9，与下方 12-19 至 12-25 一一对齐，今天标签珊瑚色加粗；release 包 `shiguang-v2.2.2-release.apk`（33MB，versionCode 19）构建通过。
+
+## 统计页改版（2.3.0）
+
+- **去掉顶部圆环**：圆环 + 图例整块删掉（分类排行已经能看出各类大致比重，重复了）；`DonutChart` 组件保留在 `Components.kt`，只是统计页不再引用。
+- **新增「最近 6 个月支出」**：放在「分类排行」上面、「单笔消费排行」下面；形式跟分类排行一致——左侧月份标签（`7月` … `12月`）+ 中间 `SlimBar` + 右侧金额，按 6 个月里的最大值算比例，本月柱子用珊瑚色、历史月份淡珊瑚，本月标签加粗；标题右侧写「月均 X」。
+- **数据**：`RecordDao` 新增 `MonthTotal` 与 `observeMonthlyExpense`（`strftime('%Y-%m', occurredAt/1000, 'unixepoch', 'localtime')` 按月分组求支出），`LedgerRepository` 透传；`StatsViewModel` 取「本月往前推 5 个月初 → 下个月初」的区间并补齐没支出的月份为 0，`StatsUiState` 加 `months` / `monthNames` / `sixMonthAvg`。
+- **隐藏金额**：本块金额与「月均」显示 `****`（分类排行仍未接）。
+- **现在统计页顺序**：近 7 天 → 单笔消费排行 → 最近 6 个月支出 → 分类排行 → 消费洞察 → 本月 vs 上月。
+- 改动：`data/dao/RecordDao.kt`、`data/repo/LedgerRepository.kt`、`ui/page/stats/StatsViewModel.kt`、`ui/page/stats/StatsScreen.kt`、`app/build.gradle.kts`（2.3.0 / versionCode 20）、`docs/screenshots/stats.png`。
+
+**验证**（模拟器 x86_64 实测）：补了 7–11 月各一笔房租 + 一笔吃饭后，6 行依次显示 7月 3,180.50、8月 2,740.00、9月 3,950.80、10月 3,320.60、11月 4,120.30、12月 4,524.40，月均 3,639.43，本月柱满格珊瑚色，柱子左端与分类排行对齐；开隐藏金额后 6 行金额与「月均」变 `****`；release 包 `shiguang-v2.3.0-release.apk`（33MB，versionCode 20）构建通过。
+
+## 多模型厂商接入（2.4.0）
+
+AI 识别从「只接 DeepSeek」扩成多厂商可选，默认仍是 DeepSeek；识别链路、测试连接、余额查询都跟着所选厂商走。
+
+| 厂商 | 默认接口地址 | 默认模型 / 候选 | 余额查询 |
+|---|---|---|---|
+| DeepSeek（默认） | `https://api.deepseek.com` | `deepseek-flash`（支持识图）/ `deepseek-v4-pro` | `GET /user/balance` ✓ |
+| 通义千问（阿里云百炼） | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen3.8-flash` / `qwen3-vl-plus` / `qwen4-max` | 无公开接口 |
+| Kimi（月之暗面） | `https://api.moonshot.cn/v1` | `kimi-k2.6` / `kimi-k3` / `kimi-k3.1-pro` | `GET /users/me/balance` ✓ |
+| 智谱 GLM | `https://open.bigmodel.cn/api/paas/v4` | `glm-4.6v-flash`（免费+识图）/ `glm-4.6v` / `glm-5.4` | 无公开接口 |
+| 硅基流动 | `https://api.siliconflow.cn/v1` | `deepseek-ai/DeepSeek-V4.1-Flash` / `Qwen/Qwen3.8-27B` | `GET /user/info` ✓ |
+| 自定义 | 手填 | 手填 | 按 DeepSeek 格式尝试 |
+
+- **厂商目录**：`ocr/AiProvider.kt` 的 `AiProvider` + `AiProviders`（id / 名称 / 默认地址 / 默认模型 / 候选模型 / 余额类型 / Key 提示 / 识图提示）；选厂商只是带出默认地址和模型，三个字段仍可手改。
+- **配置存储**：`QuickPrefs` 新增 `ai_provider`（默认 `deepseek`）；老配置没存过厂商时按接口地址自动认（dashscope / moonshot / bigmodel / siliconflow）。`setAiProvider` 换厂商时同时写入该厂商的默认地址和模型（自定义则清空）。识别入口 `ScreenAnalyzer` 把 `provider` 一并塞进 `LlmClient.Cfg`。
+- **测试连接**：仍发一次最小对话；第一次带 `temperature=0` + `response_format=json_object`，若厂商返回 400/422 自动去掉这两个字段重试一次（Kimi / GLM 等对参数更挑剔的模型也能过）；401/404/超时直接报错不重试。
+- **余额查询**：`LlmClient.balance` 按 `BalanceKind` 分发并解析各家结构——DeepSeek `balance_infos[]`、Kimi `data.available_balance / voucher_balance / cash_balance`、硅基流动 `code=20000 + data.totalBalance / chargeBalance / balance`（`.com` 国际站显示 USD、`.cn` 显示 CNY）；通义千问 / 智谱没有公开余额接口，余额块直接显示「没有公开的余额查询接口，请到官网控制台查看」，不出查询按钮。错误信息兼容 OpenAI 风格 `error.message` 和硅基流动的顶层 `message`。
+- **界面**：AI 识别卡片里「模型厂商」6 个圆角片（3×2 排），下方「模型」带该厂商候选模型小片 + 识图提示；API Key 占位符跟着厂商变；换厂商时清掉手动输入直接显示新默认值，旧余额清空。
+
+**验证**（模拟器 x86_64 实测，本机 `10.0.2.2:8765` 起 mock 接口）：自定义厂商填 mock 地址 → 测试连接先带 `response_format` 被 400 拒掉、自动去掉后重试 200 成功；余额按 DeepSeek 结构显示 ¥110.00（充值 100.00 · 赠送 10.00）。Kimi 切过去地址/模型自动变 `api.moonshot.cn/v1` + `kimi-k2.6`，改地址到 mock 后查 `/v1/users/me/balance` 显示 ¥23.46（充值 20.46 · 赠送 3.00）。硅基流动查 `/v1/user/info` 显示 ¥88.88（充值 88.00 · 赠送 0.88）。通义千问余额块显示无公开接口、无按钮。DeepSeek 填假 Key 查真实接口 → 卡片显示「查询失败：接口返回 401，Authentication Fails…」；恢复 DeepSeek 默认并清空测试 Key。release 包 `shiguang-v2.4.0-release.apk`（33MB，versionCode 21）构建通过。
+
 ## 下一站
 
 原计划的自动记账（通知/短信/无障碍三条采集通道 + 待确认队列）往后放，等一键记账在真机上跑一段时间、拿到识别率再说。
 真正值得先补的：预算、月度总结、应用锁、云同步。
-（账户管理、分类管理已在 1.8.0 补齐；多账本和 Room 真实迁移已在 1.10.0 补齐；设置页在 2.0.0 补齐；备份在 2.1.0 补齐。）
+（账户管理、分类管理已在 1.8.0 补齐；多账本和 Room 真实迁移已在 1.10.0 补齐；设置页在 2.0.0 补齐；备份在 2.1.0 补齐；单笔消费排行在 2.2.0 补齐、2.2.1 调位置和样式、2.2.2 折线图标金额；2.3.0 去掉圆环、加最近 6 个月支出；2.4.0 接入多模型厂商。）
 
 ## 许可
 
